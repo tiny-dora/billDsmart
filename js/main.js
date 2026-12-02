@@ -23,28 +23,32 @@ const TEXT = {
     title: "billDsmart – Sichere Zahlungen am Bau",
     milestones: ["Rohbau", "Dach und Fassade", "Elektro und Sanitär", "Innenausbau", "Schlussabnahme"],
     status: {
-      open: "Offen – Unternehmer arbeitet",
+      unfunded: "Noch nicht eingezahlt – Arbeit startet erst danach",
+      open: "Eingezahlt – Unternehmer arbeitet",
       reported: "Fertig gemeldet – wartet auf Freigabe",
       disputed: "Beanstandet – Betrag bleibt im Treuhand",
       paid: "Ausbezahlt",
     },
     actions: {
+      fund: "Einzahlen",
       report: "Fertig melden",
       release: "Freigeben",
       dispute: "Beanstanden",
       fix: "Nachbesserung melden",
     },
     actionHints: {
+      fund: "als Bauherrschaft",
       report: "als Unternehmer",
       release: "als Bauherrschaft",
       dispute: "als Bauherrschaft",
       fix: "als Unternehmer",
     },
     log: {
-      start: "Die Bauherrschaft hat {total} auf das Treuhandkonto der Partnerbank eingezahlt.",
+      start: "Noch ist nichts eingezahlt. Die Bauherrschaft zahlt vor jedem Meilenstein dessen Betrag ein.",
+      fund: "{name}: Die Bauherrschaft zahlt {amount} auf das Treuhandkonto ein. Der Unternehmer kann beginnen.",
       report: "{name}: Der Unternehmer meldet die Arbeit als fertig. Die Bauherrschaft prüft jetzt.",
-      release: "{name}: freigegeben. Die Partnerbank überweist {amount} an den Unternehmer.",
-      dispute: "{name}: beanstandet. {amount} bleiben auf dem Treuhandkonto, bis sich beide einigen.",
+      release: "{name}: freigegeben. Die Partnerbank überweist {amount} direkt an den Unternehmer.",
+      dispute: "{name}: beanstandet. {amount} bleiben gesperrt, bis eine unabhängige Schiedsperson entschieden hat.",
       fix: "{name}: Nachbesserung gemeldet. Die Bauherrschaft prüft erneut.",
       done: "Alle Meilensteine sind abgenommen und ausbezahlt. Das Projekt ist abgeschlossen.",
     },
@@ -69,28 +73,32 @@ const TEXT = {
     title: "billDsmart – Secure construction payments",
     milestones: ["Structural work", "Roof and façade", "Electrical and plumbing", "Interior finishing", "Final acceptance"],
     status: {
-      open: "Open – contractor at work",
+      unfunded: "Not funded yet – work starts afterwards",
+      open: "Funded – contractor at work",
       reported: "Marked as done – awaiting approval",
       disputed: "Disputed – amount stays in escrow",
       paid: "Paid out",
     },
     actions: {
+      fund: "Fund",
       report: "Mark as done",
       release: "Approve",
       dispute: "Dispute",
       fix: "Report rework",
     },
     actionHints: {
+      fund: "as client",
       report: "as contractor",
       release: "as client",
       dispute: "as client",
       fix: "as contractor",
     },
     log: {
-      start: "The client has deposited {total} into the partner bank's escrow account.",
+      start: "Nothing has been deposited yet. The client funds each milestone before it starts.",
+      fund: "{name}: the client deposits {amount} into the escrow account. The contractor can start.",
       report: "{name}: the contractor marks the work as done. The client is reviewing it now.",
-      release: "{name}: approved. The partner bank transfers {amount} to the contractor.",
-      dispute: "{name}: disputed. {amount} stays in escrow until both parties agree.",
+      release: "{name}: approved. The partner bank transfers {amount} directly to the contractor.",
+      dispute: "{name}: disputed. {amount} stays locked until an independent arbitrator has decided.",
       fix: "{name}: rework reported. The client is reviewing it again.",
       done: "All milestones are approved and paid. The project is complete.",
     },
@@ -162,12 +170,13 @@ function initNav() {
 /* ---------- Treuhand-Demo ---------- */
 const AMOUNTS = [420000, 210000, 260000, 230000, 80000];
 const TOTAL = AMOUNTS.reduce((a, b) => a + b, 0);
-let demoState = AMOUNTS.map(() => "open");
+let demoState = AMOUNTS.map(() => "unfunded");
 let lastEvent = { type: "start" };
 let justPaid = -1;
 
 function demoAction(index, action) {
   const transitions = {
+    fund: ["unfunded", "open"],
     report: ["open", "reported"],
     release: ["reported", "paid"],
     dispute: ["reported", "disputed"],
@@ -192,7 +201,8 @@ function renderDemo() {
   const tx = t();
 
   const paid = AMOUNTS.reduce((sum, a, i) => sum + (demoState[i] === "paid" ? a : 0), 0);
-  document.getElementById("escrow-amount").textContent = chf(TOTAL - paid);
+  const held = AMOUNTS.reduce((sum, a, i) => sum + (["open", "reported", "disputed"].includes(demoState[i]) ? a : 0), 0);
+  document.getElementById("escrow-amount").textContent = chf(held);
   document.getElementById("paid-amount").textContent = chf(paid);
   document.getElementById("total-amount").textContent = chf(TOTAL);
 
@@ -201,12 +211,13 @@ function renderDemo() {
   ).join("");
 
   const actionsFor = {
+    unfunded: ["fund"],
     open: ["report"],
     reported: ["release", "dispute"],
     disputed: ["fix"],
     paid: [],
   };
-  const btnClass = { report: "ms-btn-primary", release: "ms-btn-primary", dispute: "ms-btn-warn", fix: "" };
+  const btnClass = { fund: "ms-btn-primary", report: "ms-btn-primary", release: "ms-btn-primary", dispute: "ms-btn-warn", fix: "" };
 
   list.innerHTML = AMOUNTS.map((a, i) => {
     const state = demoState[i];
@@ -237,7 +248,7 @@ function initDemo() {
     demoAction(Number(btn.dataset.index), btn.dataset.action);
   });
   document.getElementById("demo-reset").addEventListener("click", () => {
-    demoState = AMOUNTS.map(() => "open");
+    demoState = AMOUNTS.map(() => "unfunded");
     lastEvent = { type: "start" };
     justPaid = -1;
     renderDemo();

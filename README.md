@@ -1,7 +1,7 @@
 # billDsmart – Website
 
 Statische Website für billDsmart (HTML, CSS, JavaScript – kein Build-Schritt, keine Abhängigkeiten).
-Inhalte basieren auf dem Business Model Canvas, Farben und Schrift auf dem billDsmart-Logo.
+Inhalte basieren auf dem Report (tiny-dora/billDsmart-report) und dem Business Model Canvas, Farben und Schrift auf dem billDsmart-Logo.
 
 Live: https://tiny-dora.github.io/billDsmart/
 
@@ -24,13 +24,15 @@ Zugriff haben nur eingeladene Personen (Settings → Collaborators im Report-Rep
 | Unternehmer (Malerei Beispiel GmbH / Example Painting Ltd) | constructor@gmail.com | 87654321 |
 
 Beide sehen **denselben Vertrag** (Malerarbeiten Musterweg 5, Uster ZH, CHF 48'000, fünf Meilensteine). Namen, Firmen, Adressen, Dokumente und Beispielbilder wechseln mit der Sprache: auf Englisch z. B. Nina Sample, Example Painting Ltd, Sample Street 5.
-Ablauf zum Durchspielen: Bauherrschaft unterschreibt → zahlt ein (CHF → CHF-Stablecoin im Smart Contract) →
-Unternehmer erledigt Aufgaben und meldet Meilenstein mit Fotos → Bauherrschaft gibt frei (Auszahlung in CHF)
-oder beanstandet → Fachperson aus der Nähe wählen → Schlichtung → Schreiben hochladen → automatische E-Mail ans Notariat → Beglaubigung → Aufteilung.
+Ablauf zum Durchspielen (nach dem Report, Kapitel 3):
+Bauherrschaft unterschreibt → zahlt **vor jedem Meilenstein** dessen Betrag ein (CHF → Partnerbank tauscht 1:1 in Franken-Stablecoin → Smart Contract pro Meilenstein) →
+Unternehmer meldet den Meilenstein fertig → Bauherrschaft gibt frei → Partnerbank zahlt **direkt** an den Empfänger (Generalunternehmer bzw. Unternehmer oder Subunternehmer, im Beispiel Gerüstbau Muster AG).
+Mehrkosten laufen über **Nachträge**, die nach Zustimmung zu neuen Meilensteinen werden.
+Bei Uneinigkeit: Beanstandung → Schiedsperson aus der Nähe wählen → Entscheid hochladen → automatische E-Mail ans Notariat → Beglaubigung → Partnerbank setzt um.
 
-Funktionen: Übersicht mit nächstem Schritt, Smart Contract mit Protokoll, Zahlungen und offene Beträge,
-Meilensteine mit Aufgaben, Chat mit Dateien (Pläne, Rechnungen, Fotos) und Kommentaren, Hilfe bei Uneinigkeit
-mit schweizweitem Verzeichnis (fiktive Beispielkontakte), Profil/KYC, Premium-Vorschau (Multi-Projekt-Dashboard, Reporting).
+Funktionen: Übersicht mit nächstem Schritt, Smart Contract mit Protokoll, Zahlungsplan mit Einzahlung pro Meilenstein, Meilensteine mit Aufgaben und Nachträgen,
+Chat mit Dateien (Pläne, Rechnungen, Fotos) und Kommentaren, Hilfe bei Uneinigkeit mit schweizweitem Verzeichnis (fiktive Beispielkontakte), Profil/KYC durch die Partnerbank,
+Premium-Vorschau (Multi-Projekt-Dashboard, Reporting).
 
 Oben in der Plattform: «Szenario Vertragsstart» / «Szenario Projekt läuft» setzt die Demo zurück, «Rolle wechseln» meldet ab und öffnet das andere Konto.
 

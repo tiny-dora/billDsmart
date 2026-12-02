@@ -7,9 +7,10 @@
    ========================================================== */
 "use strict";
 
-const STORE_KEY = "billDsmart-demo-v2";
+const STORE_KEY = "billDsmart-demo-v3";
 const LANG_KEY = "billDsmart-lang";
-const FEE_RATE = 0.003;
+const FEE_RATE = 0.003; // Beispielsatz aus dem Report («z. B. 0,3 %»)
+const FUND_LEAD_DAYS = 30; // Einzahlung spätestens einen Monat vor Beginn
 const DAY = 86400000;
 const PROJECT_LOC = { lat: 47.3471, lon: 8.7209 }; // Uster ZH
 const MAX_FILE = 800 * 1024; // grössere Dateien werden nur mit Namen gespeichert
@@ -26,7 +27,13 @@ const PEOPLE_RAW = {
     email: "constructor@gmail.com", address: { de: "Werkstrasse 1, 8610 Uster", en: "Workshop Road 1, 8610 Uster" },
     uid: "CHE-000.000.001", iban: "CH00 0000 0000 0000 0000 2",
   },
+  sub1: {
+    name: { de: "Reto Muster", en: "Reto Sample" }, first: "Reto", org: { de: "Gerüstbau Muster AG", en: "Sample Scaffolding Ltd" }, initials: { de: "GM", en: "SS" },
+    email: "", address: { de: "Industriestrasse 3, 8604 Volketswil", en: "Industry Road 3, 8604 Volketswil" },
+    uid: "CHE-000.000.002", iban: "CH00 0000 0000 0000 0000 3",
+  },
 };
+const RECIPIENTS = ["contractor", "sub1"];
 // PEOPLE.client.name usw. liefert automatisch die Fassung der gewählten Sprache
 const PEOPLE = new Proxy({}, {
   get: (_, role) => {
@@ -41,28 +48,34 @@ const other = (role) => (role === "client" ? "contractor" : "client");
 
 /* ---------- Meilensteine des Demo-Vertrags ---------- */
 const MS_SEED = [
-  { id: "m1", amount: 6000, dueDays: 7,
+  { id: "m1", amount: 4000, startDays: 33, dueDays: 36, recipient: "sub1",
+    name: { de: "Gerüst", en: "Scaffolding" },
+    criteria: { de: "Gerüst vollständig gestellt und abgenommen", en: "Scaffolding fully erected and inspected" },
+    tasks: [{ de: "Gerüst stellen", en: "Erect scaffolding" }, { de: "Gerüstabnahme", en: "Scaffolding inspection" }] },
+  { id: "m2", amount: 2000, startDays: 36, dueDays: 40, recipient: "contractor",
     name: { de: "Vorbereitung und Abdeckarbeiten", en: "Preparation and masking" },
-    criteria: { de: "Gerüst gestellt, Fenster und Böden abgedeckt, Untergrund geprüft", en: "Scaffolding up, windows and floors covered, substrate checked" },
-    tasks: [{ de: "Gerüst stellen lassen", en: "Have scaffolding put up" }, { de: "Fenster und Türen abkleben", en: "Mask windows and doors" }, { de: "Untergrund prüfen und dokumentieren", en: "Check and document substrate" }] },
-  { id: "m2", amount: 18000, dueDays: 28,
+    criteria: { de: "Fenster und Böden abgedeckt, Untergrund geprüft", en: "Windows and floors covered, substrate checked" },
+    tasks: [{ de: "Fenster und Türen abkleben", en: "Mask windows and doors" }, { de: "Untergrund prüfen und dokumentieren", en: "Check and document substrate" }] },
+  { id: "m3", amount: 18000, startDays: 40, dueDays: 61, recipient: "contractor",
     name: { de: "Fassade", en: "Façade" },
     criteria: { de: "Fassade gewaschen, grundiert und zweimal gestrichen, Farbton gemäss Farbkonzept", en: "Façade washed, primed and painted twice, colour as per colour concept" },
     tasks: [{ de: "Fassade waschen", en: "Wash façade" }, { de: "Risse ausbessern", en: "Repair cracks" }, { de: "Grundierung", en: "Primer" }, { de: "Zwei Anstriche", en: "Two coats" }] },
-  { id: "m3", amount: 9000, dueDays: 42,
+  { id: "m4", amount: 9000, startDays: 61, dueDays: 75, recipient: "contractor",
     name: { de: "Treppenhaus", en: "Stairwell" },
     criteria: { de: "Wände und Decken gestrichen, Geländer lackiert", en: "Walls and ceilings painted, railings lacquered" },
     tasks: [{ de: "Wände spachteln", en: "Fill walls" }, { de: "Decken streichen", en: "Paint ceilings" }, { de: "Geländer lackieren", en: "Lacquer railings" }] },
-  { id: "m4", amount: 12000, dueDays: 63,
+  { id: "m5", amount: 12000, startDays: 75, dueDays: 96, recipient: "contractor",
     name: { de: "Wohnungen innen", en: "Apartment interiors" },
     criteria: { de: "Sechs Wohnungen gestrichen, Abnahme pro Wohnung mit Fotos", en: "Six apartments painted, acceptance per apartment with photos" },
     tasks: [{ de: "Wohnungen 1 bis 3", en: "Apartments 1 to 3" }, { de: "Wohnungen 4 bis 6", en: "Apartments 4 to 6" }, { de: "Fotos pro Wohnung hochladen", en: "Upload photos per apartment" }] },
-  { id: "m5", amount: 3000, dueDays: 70,
+  { id: "m6", amount: 3000, startDays: 96, dueDays: 100, recipient: "contractor",
     name: { de: "Schlussabnahme", en: "Final acceptance" },
     criteria: { de: "Mängelliste erledigt, Schlussrundgang mit der Bauherrschaft", en: "Defects list completed, final walkthrough with the client" },
     tasks: [{ de: "Mängelliste abarbeiten", en: "Work through defects list" }, { de: "Schlussrundgang", en: "Final walkthrough" }] },
 ];
-const TOTAL = MS_SEED.reduce((s, m) => s + m.amount, 0);
+// Auftragssumme inkl. angenommener Nachträge
+const contractTotal = () => state.milestones.reduce((s, m) => s + m.amount, 0);
+const fundBy = (m) => m.start - FUND_LEAD_DAYS * DAY;
 
 /* ---------- Unabhängige Fachpersonen (fiktive Beispielkontakte) ---------- */
 const EXPERTS = [
@@ -107,14 +120,15 @@ const T = {
     nextStep: "Ihr nächster Schritt",
     next: {
       c_sign: ["Vertrag prüfen und unterschreiben", "{other} hat Ihnen den Vertrag mit fünf Meilensteinen geschickt und bereits unterschrieben."],
-      c_deposit: ["Budget einzahlen", "Überweisen Sie CHF {amount}. Erst dann beginnt der Unternehmer mit der Arbeit."],
+      c_deposit: ["Meilenstein {n} einzahlen", "«{name}» beginnt bald. Zahlen Sie CHF {amount} ein, spätestens bis {date}. Erst dann beginnt die Arbeit."],
+      c_change: ["Nachtrag prüfen", "{other} beantragt einen Nachtrag über CHF {amount}: «{title}»."],
       c_review: ["Meilenstein {n} prüfen", "«{name}» ist als fertig gemeldet. Prüfen Sie die Arbeit und geben Sie sie frei oder beanstanden Sie sie."],
       k_waitsign: ["Warten auf Unterschrift", "Sie haben den Vertrag unterschrieben. Sobald {other} unterschreibt, wird der Smart Contract aktiv."],
-      k_waitdeposit: ["Warten auf Einzahlung", "Fangen Sie erst an, wenn das Geld gesichert ist. Sie sehen es hier, sobald es eingetroffen ist."],
+      k_waitdeposit: ["Warten auf Einzahlung", "Beginnen Sie «{name}» erst, wenn die Bauherrschaft den Meilenstein eingezahlt hat. Sie sehen es hier."],
       k_report: ["Meilenstein {n} fertig melden", "Erledigen Sie die Aufgaben von «{name}» und melden Sie den Meilenstein mit Fotos als fertig."],
       k_waitreview: ["Warten auf Freigabe", "«{name}» ist gemeldet. {other} prüft die Arbeit."],
       dispute: ["Uneinigkeit klären", "Zu Meilenstein {n} gibt es eine Beanstandung. Der nächste Schritt wartet auf Sie."],
-      disputeWait: ["Uneinigkeit wird geklärt", "Der Betrag von Meilenstein {n} bleibt gesichert, bis die Schlichtung abgeschlossen ist."],
+      disputeWait: ["Uneinigkeit wird geklärt", "Der Betrag von Meilenstein {n} bleibt gesichert, bis die Schiedsperson entschieden hat."],
       done: ["Projekt abgeschlossen", "Alle Meilensteine sind abgenommen und abgerechnet."],
       idle: ["Alles erledigt", "Im Moment gibt es für Sie nichts zu tun."],
     },
@@ -126,10 +140,10 @@ const T = {
     contractTitle: "Vertrag {id}",
     status: { proposed: "Wartet auf Unterschrift", active: "Aktiv", completed: "Abgeschlossen" },
     parties: "Vertragsparteien", client: "Bauherrschaft", contractor: "Unternehmer",
-    kycId: "Identität geprüft", kycCompany: "Firma geprüft ({uid})", kycBank: "Bankkonto bestätigt",
-    terms: "Bedingungen", total: "Auftragssumme", fee: "Gebühr billDsmart (0,3 %)", feePaidBy: "bezahlt von {who}",
-    currency: "Abwicklung", currencyVal: "Ein- und Auszahlung in CHF. Im Smart Contract als CHF-Stablecoin gesperrt (1 Token = 1 Franken).",
-    disputeRule: "Bei Uneinigkeit", disputeRuleVal: "Der Betrag bleibt gesperrt. Schlichtung durch eine unabhängige Fachperson, Umsetzung erst nach notarieller Beglaubigung des Ergebnisses.",
+    kycId: "Identität geprüft (Partnerbank)", kycCompany: "Firma geprüft ({uid})", kycBank: "Bankkonto bestätigt",
+    terms: "Bedingungen", total: "Auftragssumme", fee: "Gebühr billDsmart (z. B. 0,3 %)", feePaidBy: "bezahlt von {who}",
+    currency: "Abwicklung", currencyVal: "Die Partnerbank tauscht jede Einzahlung 1:1 in Franken-Stablecoin und legt ihn in einen eigenen Smart Contract pro Meilenstein. Nach der Freigabe tauscht sie zurück und zahlt CHF direkt an den Empfänger.",
+    disputeRule: "Bei Uneinigkeit", disputeRuleVal: "Der Betrag bleibt gesperrt, bis eine unabhängige Schiedsperson entschieden hat. Die Partnerbank setzt den Entscheid nach notarieller Beglaubigung um.",
     msTable: "Meilensteine und Freigabebedingungen", colMs: "Meilenstein", colCrit: "Abnahmekriterium", colAmount: "Betrag", colDue: "Fällig", colStatus: "Status", colDate: "Datum",
     signatures: "Unterschriften", signedOn: "unterschrieben am {d}", notSigned: "noch nicht unterschrieben",
     agree: "Ich habe die Bedingungen und Meilensteine gelesen und bin einverstanden.",
@@ -137,67 +151,67 @@ const T = {
     signedToast: "Vertrag unterschrieben. Der Smart Contract ist aktiv.",
     contractAddr: "Adresse des Smart Contracts", protocol: "Protokoll des Smart Contracts",
     protocolHint: "Jeder Schritt wird fälschungssicher festgehalten. Die Transaktionsnummern sind in dieser Demo simuliert.",
-    token: "CHF-Stablecoin",
-    flowDeposited: "Eingezahlt", flowLocked: "Gesperrt im Smart Contract", flowPaid: "Ausbezahlt an Unternehmer", flowRefund: "Zurück an Bauherrschaft",
+    token: "Franken-Stablecoin",
+    flowDeposited: "Eingezahlt", flowLocked: "Gesperrt im Smart Contract", flowPaid: "Ausbezahlt an Unternehmer und Subunternehmer", flowRefund: "Zurück an Bauherrschaft",
     depositTitle: "Budget einzahlen", depositNeedSign: "Sobald der Vertrag unterschrieben ist, können Sie hier das Budget einzahlen.",
-    depositText: "Überweisen Sie den Betrag in Franken an unsere Partnerbank. Der regulierte Umtauschpartner tauscht ihn 1:1 in CHF-Stablecoin und sperrt ihn im Smart Contract. Sie brauchen keine Wallet.",
-    payee: "Empfänger", payeeVal: "Partnerbank (Treuhand billDsmart)", iban: "IBAN", ref: "Referenz", amount: "Betrag",
+    depositText: "Überweisen Sie den Betrag in Franken auf das Treuhandkonto der Partnerbank. Die Bank tauscht ihn 1:1 in Franken-Stablecoin und sperrt ihn im Smart Contract dieses Meilensteins. Sie brauchen keine Wallet.",
+    payee: "Empfänger", payeeVal: "Treuhandkonto der Partnerbank", iban: "IBAN", ref: "Referenz", amount: "Betrag",
     inclFee: "inkl. Gebühr CHF {fee}",
     simulateDeposit: "Zahlung simulieren",
-    depositSteps: ["Zahlung bei der Partnerbank eingegangen", "1:1 in CHF-Stablecoin umgetauscht", "Im Smart Contract gesperrt"],
+    depositSteps: ["Zahlung auf dem Treuhandkonto eingegangen", "Von der Partnerbank 1:1 in Stablecoin getauscht", "Im Smart Contract des Meilensteins gesperrt"],
     depositDone: "Budget gesichert: {amount} {token} im Smart Contract.",
     depositedOn: "Am {d} eingezahlt: CHF {amount}",
     paymentsTable: "Zahlungsplan und offene Zahlungen",
     payoutAccount: "Ihr Auszahlungskonto", payoutAccountText: "Freigegebene Beträge kommen in Franken auf dieses geprüfte Firmenkonto.",
     payoutsList: "Erhaltene Zahlungen", noPayouts: "Noch keine Auszahlungen.",
     refundAccount: "Ihr Konto für Rückzahlungen",
-    ms: { open: "Offen", reported: "Fertig gemeldet", disputed: "Beanstandet", paid: "Ausbezahlt", resolved: "Durch Schlichtung abgeschlossen" },
+    ms: { unfunded: "Noch nicht eingezahlt", open: "Eingezahlt", reported: "Fertig gemeldet", disputed: "Beanstandet", paid: "Ausbezahlt", resolved: "Durch Schiedsentscheid abgeschlossen" },
     due: "fällig {d}", criteria: "Abnahmekriterium", tasks: "Aufgaben", addTask: "Aufgabe hinzufügen", addTaskPh: "Neue Aufgabe",
     tasksDone: "{a} von {b} erledigt", evidence: "Nachweise",
-    needDeposit: "Aktionen sind möglich, sobald das Budget eingezahlt ist.",
+    needDeposit: "Aktionen sind möglich, sobald der Meilenstein eingezahlt ist.",
     reportBtn: "Fertig melden", approveBtn: "Freigeben", disputeBtn: "Beanstanden",
     waitApproval: "Wartet auf Freigabe durch die Bauherrschaft", waitReport: "Unternehmer arbeitet",
-    inDispute: "Betrag bleibt gesperrt, bis die Uneinigkeit geklärt ist.", toHelp: "Zur Schlichtung",
+    inDispute: "Betrag bleibt gesperrt, bis die Uneinigkeit geklärt ist.", toHelp: "Zum Schiedsverfahren",
     reportTitle: "Meilenstein {n} fertig melden", reportNote: "Notiz an die Bauherrschaft (optional)", reportPhoto: "Fotos als Nachweis (optional)",
     reportOpenTasks: "Achtung: {n} Aufgaben sind noch nicht abgehakt.",
     reportSubmit: "Fertig melden", reportedToast: "Meilenstein gemeldet. Die Bauherrschaft wird benachrichtigt.",
-    approveTitle: "Meilenstein {n} freigeben", approveText: "Mit der Freigabe gibt der Smart Contract {amount} {token} frei. Der Umtauschpartner tauscht sie in Franken und die Partnerbank überweist CHF {amount} an {who}.",
+    approveTitle: "Meilenstein {n} freigeben", approveText: "Mit der Freigabe gibt der Smart Contract {amount} {token} frei. Die Partnerbank tauscht sie in Franken und überweist CHF {amount} direkt an {who}.",
     approveSubmit: "Freigeben und auszahlen", approvedToast: "Freigegeben. CHF {amount} sind unterwegs zu {who}.",
     disputeTitle: "Meilenstein {n} beanstanden", disputeText: "Der Betrag von CHF {amount} bleibt gesperrt. Beschreiben Sie, was nicht dem Abnahmekriterium entspricht. Danach können Sie gemeinsam eine unabhängige Fachperson wählen.",
     disputeReason: "Was ist nicht in Ordnung?", disputeReasonMissing: "Bitte beschreiben Sie kurz, was nicht in Ordnung ist.",
     disputeSubmit: "Beanstanden", disputedToast: "Beanstandet. Der Betrag bleibt gesperrt.",
-    disputeBusy: "Es läuft bereits eine Schlichtung. Bitte schliessen Sie diese zuerst ab.",
+    disputeBusy: "Es läuft bereits ein Schiedsverfahren. Bitte schliessen Sie dieses zuerst ab.",
     cancel: "Abbrechen", close: "Schliessen", save: "Speichern",
     chatTitle: "Projektchat", chatPh: "Nachricht schreiben", send: "Senden", attach: "Datei anhängen",
     docs: "Dokumente", docUpload: "Hochladen", docAll: "Alle",
-    docType: { plan: "Plan", invoice: "Rechnung oder Offerte", photo: "Foto", contract: "Vertrag", agreement: "Schlichtung", other: "Sonstiges" },
+    docType: { plan: "Plan", invoice: "Rechnung oder Offerte", photo: "Foto", contract: "Vertrag", agreement: "Schiedsentscheid", other: "Sonstiges" },
     uploadedBy: "{who}, {d}", comments: "Kommentare", commentPh: "Kommentar schreiben", commentBtn: "Kommentieren", noComments: "Noch keine Kommentare.",
     docDemo: "Beispieldokument der Demo, keine Vorschau verfügbar.", docTooBig: "Die Datei ist für den Demo-Speicher zu gross. Sie wurde nur mit Namen gespeichert.",
     docNoPreview: "Keine Vorschau verfügbar.", openFile: "Datei öffnen", docType_label: "Art",
     attachedToast: "{name} hochgeladen.", storageFull: "Der Speicher des Browsers ist voll. Setzen Sie die Demo zurück oder laden Sie kleinere Dateien hoch.",
     helpTitle: "Hilfe bei Uneinigkeit",
-    helpIntro: "Wenn Sie sich bei einem Meilenstein nicht einig sind, bleibt das Geld gesperrt. billDsmart vermittelt Ihnen unabhängige Fachleute aus der ganzen Schweiz. Die Kosten der Beratung tragen die Parteien.",
-    helpSteps: ["Beanstandung", "Fachperson wählen", "Schlichtung", "Ergebnis hochladen", "Notarielle Beglaubigung", "Umsetzung"],
+    helpIntro: "Sind Sie sich bei einem Meilenstein oder Nachtrag nicht einig, bleibt das Geld gesperrt, bis eine unabhängige Schiedsperson entschieden hat. billDsmart empfiehlt Fachleute aus der ganzen Schweiz. Die Kosten der Beratung tragen die Parteien.",
+    helpSteps: ["Beanstandung", "Schiedsperson wählen", "Schiedsverfahren", "Entscheid hochladen", "Notarielle Beglaubigung", "Umsetzung durch die Partnerbank"],
     noDispute: "Im Moment gibt es keine offene Uneinigkeit. Wenn die Bauherrschaft mit einem gemeldeten Meilenstein nicht einverstanden ist, wählt sie dort «Beanstanden».",
     dOpen: "Meilenstein {n} «{name}» wurde am {d} von {who} beanstandet:",
-    dOpenNext: "Klären Sie die Sache zuerst im Chat. Wenn Sie sich nicht einigen, schlagen Sie unten eine Fachperson aus Ihrer Nähe vor.",
+    dOpenNext: "Klären Sie die Sache zuerst im Chat. Wenn Sie sich nicht einigen, schlagen Sie unten eine Schiedsperson aus Ihrer Nähe vor.",
     dProposed: "{who} schlägt {expert} ({city}) als Fachperson vor.",
     dProposedWait: "Warten, bis {other} zustimmt.",
     accept: "Zustimmen", proposeOther: "Andere Person vorschlagen",
-    dAccepted: "Beide Parteien haben {expert} gewählt. billDsmart hat die Fachperson per E-Mail informiert und ihr die Projektunterlagen freigegeben. Vereinbaren Sie direkt einen Termin.",
-    mediationDone: "Schlichtung ist abgeschlossen",
-    dUpload: "Laden Sie das Schreiben mit dem Ergebnis der Schlichtung hoch, zum Beispiel den Brief des Notariats. billDsmart schickt dem Notariat danach automatisch eine E-Mail mit der Bitte, das Schreiben mit seiner Unterschrift zu beglaubigen.",
-    agreementFile: "Schreiben mit dem Ergebnis (PDF oder Foto)", useSample: "Beispieldokument der Demo verwenden",
-    outcome: "Vereinbartes Ergebnis: Anteil an den Unternehmer", outcomeVal: "{pct} % = CHF {a} an {k}, CHF {b} zurück an {c}",
+    dAccepted: "Beide Parteien haben {expert} gewählt. billDsmart hat die Schiedsperson per E-Mail informiert und ihr die Projektunterlagen freigegeben. Vereinbaren Sie direkt einen Termin.",
+    mediationDone: "Entscheid liegt vor",
+    dUpload: "Laden Sie den Entscheid der Schiedsperson hoch. billDsmart schickt dem Notariat danach automatisch eine E-Mail mit der Bitte, das Schreiben mit seiner Unterschrift zu beglaubigen. Erst dann setzt die Partnerbank den Entscheid um.",
+    agreementFile: "Entscheid der Schiedsperson (PDF oder Foto)", useSample: "Beispieldokument der Demo verwenden",
+    outcome: "Entscheid: Anteil für den Empfänger", outcomeVal: "{pct} % = CHF {a} an {k}, CHF {b} zurück an {c}",
     notaryName: "Name des Notariats", notaryDefault: "Notariat Muster, Zürich", notaryEmail: "E-Mail des Notariats",
     uploadSubmit: "Hochladen und Notariat benachrichtigen",
     needFile: "Bitte laden Sie das Schreiben hoch oder verwenden Sie das Beispieldokument.",
     needNotary: "Bitte geben Sie Name und eine gültige E-Mail-Adresse des Notariats an.",
     dRequested: "Das Schreiben ist hochgeladen. billDsmart hat {notary} am {d} automatisch um die Beglaubigung gebeten.",
-    dRequestedWait: "Sobald die Beglaubigung eintrifft, führt der Smart Contract die vereinbarte Aufteilung aus.",
+    dRequestedWait: "Sobald die Beglaubigung eintrifft, setzt die Partnerbank den Entscheid um und gibt den Betrag entsprechend frei.",
     simulateNotary: "Beglaubigung durch das Notariat simulieren",
-    dResolved: "Erledigt: {notary} hat das Ergebnis am {d} beglaubigt. CHF {a} gingen an {k}, CHF {b} zurück an {c}.",
-    experts: "Unabhängige Fachpersonen", expertsHint: "Beispielkontakte, fiktiv. Sortiert nach Entfernung zur Baustelle in Uster.",
+    dResolved: "Erledigt: {notary} hat den Entscheid am {d} beglaubigt. CHF {a} gingen an {k}, CHF {b} zurück an {c}.",
+    experts: "Unabhängige Schiedspersonen und Fachleute", expertsHint: "Beispielkontakte, fiktiv. Sortiert nach Entfernung zur Baustelle in Uster.",
     allCantons: "Alle Kantone", allKinds: "Alle Fachgebiete",
     kind: { mediation: "Mediation", arbitration: "Bauschlichtung", law: "Baurecht" },
     km: "{km} km", nearby: "In Ihrer Nähe", propose: "Vorschlagen", chosen: "Gewählt",
@@ -208,46 +222,74 @@ const T = {
     outbox: "Automatische E-Mails von billDsmart", outboxEmpty: "Noch keine E-Mails versendet.",
     outboxNote: "In der Demo werden die E-Mails hier angezeigt statt versendet.",
     mailTo: "An", mailSubject: "Betreff", mailSent: "Gesendet",
-    mailMediatorSubject: "Neue Schlichtungsanfrage – Vertrag {id}",
-    mailMediatorBody: "Guten Tag\n\nIm Projekt «{project}» (Vertrag {id}) haben sich {client} und {contractor} für Sie als unabhängige Fachperson entschieden.\n\nEs geht um Meilenstein {n} «{name}» über CHF {amount}. Begründung der Beanstandung: «{reason}»\n\nDie Projektunterlagen (Vertrag, Fotos, Chat zu diesem Meilenstein) sind für Sie freigegeben. Bitte nehmen Sie direkt mit beiden Parteien Kontakt auf.\n\nFreundliche Grüsse\nbillDsmart",
-    mailNotarySubject: "Bitte um Beglaubigung: Schlichtungsergebnis zu Vertrag {id}",
-    mailNotaryBody: "Guten Tag {notary}\n\nIm Projekt «{project}» (Vertrag {id}) haben {client} und {contractor} eine Schlichtung zu Meilenstein {n} «{name}» abgeschlossen. Das Schreiben «{file}» wurde am {d} auf billDsmart hochgeladen.\n\nVereinbartes Ergebnis: {pct} % (CHF {a}) an den Unternehmer, CHF {b} zurück an die Bauherrschaft.\n\nWir bitten Sie, das Schreiben mit Ihrer Unterschrift zu beglaubigen und damit zu bestätigen, dass es dem Ergebnis der Schlichtung entspricht. Über den sicheren Link in dieser E-Mail können Sie das Dokument einsehen und die Beglaubigung hochladen.\n\nErst nach Ihrer Beglaubigung führt der Smart Contract die Aufteilung aus.\n\nFreundliche Grüsse\nbillDsmart\ncontact@billDsmart.ch",
-    premiumTitle: "Alle Projekte", premiumLead: "Mit Premium führen Generalunternehmer und Betriebe mit mehreren Baustellen alle Projekte in einem Dashboard und erhalten erweitertes Reporting.",
-    premiumPrice: "CHF 290 pro Monat", premiumUnlock: "Vorschau öffnen", premiumPreview: "Vorschau mit Beispieldaten",
+    mailMediatorSubject: "Neue Anfrage für ein Schiedsverfahren – Vertrag {id}",
+    mailMediatorBody: "Guten Tag\n\nIm Projekt «{project}» (Vertrag {id}) haben sich {client} und {contractor} für Sie als unabhängige Schiedsperson entschieden.\n\nEs geht um Meilenstein {n} «{name}» über CHF {amount}. Begründung der Beanstandung: «{reason}»\n\nDie Projektunterlagen (Vertrag, Fotos, Chat zu diesem Meilenstein) sind für Sie freigegeben. Bitte nehmen Sie direkt mit beiden Parteien Kontakt auf.\n\nFreundliche Grüsse\nbillDsmart",
+    mailNotarySubject: "Bitte um Beglaubigung: Entscheid zu Vertrag {id}",
+    mailNotaryBody: "Guten Tag {notary}\n\nIm Projekt «{project}» (Vertrag {id}) hat eine unabhängige Schiedsperson über Meilenstein {n} «{name}» zwischen {client} und {contractor} entschieden. Das Schreiben «{file}» wurde am {d} auf billDsmart hochgeladen.\n\nEntscheid: {pct} % (CHF {a}) an den Empfänger, CHF {b} zurück an die Bauherrschaft.\n\nWir bitten Sie, das Schreiben mit Ihrer Unterschrift zu beglaubigen und damit zu bestätigen, dass es dem Entscheid entspricht. Über den sicheren Link in dieser E-Mail können Sie das Dokument einsehen und die Beglaubigung hochladen.\n\nErst nach Ihrer Beglaubigung setzt die Partnerbank die Aufteilung um.\n\nFreundliche Grüsse\nbillDsmart\ncontact@billDsmart.ch",
+    premiumTitle: "Alle Projekte", premiumLead: "Mit Premium führen Generalunternehmer und Betriebe mit mehreren Baustellen alle Projekte in einem Dashboard und erhalten erweitertes Reporting. Später kommt die Anbindung an Bau- und Buchhaltungssoftware dazu.",
+    premiumPrice: "Preis auf Anfrage", premiumUnlock: "Vorschau öffnen", premiumPreview: "Vorschau mit Beispieldaten",
     pProject: "Projekt", pClient: "Bauherrschaft", pVolume: "Volumen", pLocked: "Gesichert", pPaid: "Ausbezahlt", pNext: "Nächster Meilenstein",
     reportingTitle: "Erweitertes Reporting", rOpen: "Offene Zahlungen total", rPaidMonth: "Ausbezahlt in den letzten 30 Tagen", rApproval: "Durchschnittliche Freigabedauer", rDays: "{n} Tage",
-    rChart: "Auszahlungen pro Monat (alle Projekte)", rExport: "Export für die Buchhaltung (CSV)", planned: "geplant",
+    rChart: "Auszahlungen pro Monat (alle Projekte)", rExport: "Anbindung an Bau- und Buchhaltungssoftware (ERP)", planned: "geplant",
     profileTitle: "Profil und Verifizierung", company: "Firma", person: "Person", address: "Adresse",
     kycTitle: "Verifizierung (KYC)", kycDone: "abgeschlossen",
-    kycSteps: { client: ["Identität bestätigt (Ausweis und Selfie-Video)", "Bankkonto bestätigt (Testüberweisung)"], contractor: ["Firma geprüft (UID und Handelsregister)", "Wirtschaftlich berechtigte Person erfasst", "Identität der zeichnungsberechtigten Person bestätigt", "Firmenkonto bestätigt (Testüberweisung)"] },
-    noWallet: "Sie brauchen keine Wallet. Die Prüfung führt der regulierte Partner nach den Schweizer Regeln gegen Geldwäscherei durch.",
+    kycSteps: { client: ["Identität durch die Partnerbank bestätigt (Ausweis und Selfie-Video)", "Bankkonto durch die Partnerbank bestätigt"], contractor: ["Firma geprüft (UID und Handelsregister)", "Wirtschaftlich berechtigte Person erfasst", "Identität der zeichnungsberechtigten Person bestätigt", "Firmenkonto bestätigt (Testüberweisung)"] },
+    noWallet: "Die Prüfung macht die Partnerbank, weil sie als Bank dem Geldwäschereigesetz untersteht. Sie brauchen keine Wallet, und Ihre Personendaten stehen nicht auf der Blockchain.",
     ev: {
       proposed: "{who} hat den Vertrag erstellt und unterschrieben.",
       signed: "{who} hat unterschrieben. Der Smart Contract ist aktiv.",
-      deposit: "CHF {amount} bei der Partnerbank eingegangen (inkl. Gebühr CHF {fee}).",
-      minted: "CHF {amount} 1:1 in {token} umgetauscht.",
-      locked: "{amount} {token} im Smart Contract gesperrt.",
+      deposit: "Meilenstein {n}: CHF {amount} auf dem Treuhandkonto eingegangen (inkl. Gebühr CHF {fee}).",
+      minted: "Partnerbank: CHF {amount} 1:1 in {token} getauscht.",
+      locked: "Meilenstein {n}: {amount} {token} im Smart Contract gesperrt.",
       reported: "Meilenstein {n} «{name}» als fertig gemeldet.",
       approved: "Meilenstein {n} «{name}» freigegeben.",
-      released: "{amount} {token} freigegeben und in Franken getauscht.",
-      payout: "CHF {amount} auf das Konto von {to} überwiesen.",
+      released: "{amount} {token} freigegeben, die Partnerbank tauscht in Franken.",
+      payout: "Partnerbank: CHF {amount} direkt an {to} überwiesen.",
       refund: "CHF {amount} an {to} zurücküberwiesen.",
       disputed: "Meilenstein {n} beanstandet. CHF {amount} bleiben gesperrt.",
       expertProposed: "{who} schlägt {expert} als Fachperson vor.",
       expertAccepted: "Beide Parteien haben {expert} gewählt.",
-      mediationDone: "Schlichtung zu Meilenstein {n} abgeschlossen.",
-      agreementUploaded: "{who} hat das Schlichtungsergebnis hochgeladen.",
+      mediationDone: "Entscheid der Schiedsperson zu Meilenstein {n} liegt vor.",
+      agreementUploaded: "{who} hat den Entscheid hochgeladen.",
       notaryEmailed: "E-Mail an {notary}: Bitte um Beglaubigung.",
-      certified: "{notary} hat das Ergebnis beglaubigt.",
+      certified: "{notary} hat den Entscheid beglaubigt. Die Partnerbank setzt ihn um.",
+      changeProposed: "{who} beantragt den Nachtrag «{title}» über CHF {amount}.",
+      changeApproved: "Nachtrag «{title}» angenommen. Neuer Meilenstein {n} über CHF {amount}.",
+      changeDeclined: "Nachtrag «{title}» abgelehnt.",
       completed: "Alle Meilensteine abgerechnet. Vertrag abgeschlossen.",
       message: "{text}",
     },
-    msg1: "Guten Tag Frau Muster. Wie besprochen schicke ich Ihnen die Offerte und den Vertrag mit fünf Meilensteinen. Ich habe bereits unterschrieben.",
+    msg1: "Guten Tag Frau Muster. Wie besprochen schicke ich Ihnen die Offerte und den Vertrag mit sechs Meilensteinen. Das Gerüst stellt unser Subunternehmer, die Gerüstbau Muster AG. Sie wird direkt von der Partnerbank bezahlt. Ich habe bereits unterschrieben.",
     msg2: "Danke, Herr Beispiel. Den Grundriss vom Treppenhaus und das Farbkonzept lade ich hier hoch.",
     msg3: "Ist der Farbton an der Fassade wie im Farbkonzept?",
     msg4: "Ja, genau der Farbton aus dem Konzept. Die Fassade ist fertig, Fotos sind beim Meilenstein.",
     cm1: "Bitte im Treppenhaus auch die Kellertüre mitstreichen.", cm2: "Machen wir, ist im Preis inbegriffen.",
     reasonSample: "An der Nordseite sind Farbunterschiede und Laufnasen sichtbar.",
+    kpiUnfunded: "Noch nicht eingezahlt", subcontractor: "Subunternehmer, wird direkt bezahlt",
+    subNote: "Der Subunternehmer hat keinen eigenen Zugang in dieser Demo. Er ist von der Partnerbank geprüft und erhält seine Zahlungen direkt, nicht über den Unternehmer.",
+    feeVal: "{fee} auf alle Meilensteine, fällig mit jeder Einzahlung. Standardmässig zahlt die Bauherrschaft.",
+    fundingRule: "Einzahlung", fundingRuleVal: "Pro Meilenstein, spätestens einen Monat vor dessen Beginn. Die Arbeit beginnt erst, wenn der Meilenstein eingezahlt ist.",
+    keysRule: "Zugriff auf das Geld", keysRuleVal: "Nur die Partnerbank. Sie hält die Admin-Schlüssel der Smart Contracts. billDsmart hat keine Verfügungsmacht.",
+    changeRule: "Nachträge", changeRuleVal: "Der Unternehmer erfasst Betrag und Empfänger. Nach Zustimmung der Bauherrschaft wird der Nachtrag ein neuer Meilenstein.",
+    colRecipient: "Empfänger", colStart: "Beginn", colFundBy: "Einzahlen bis", changeTag: "Nachtrag",
+    fundNext: "Einzahlen bis {date}", fundTitle: "Meilenstein {n} einzahlen: {name}", fundBtn: "Jetzt einzahlen", fundShort: "Einzahlen",
+    fundDone: "Meilenstein {n} eingezahlt: {amount} {token} im Smart Contract gesperrt.",
+    waitFundTitle: "Nächster Meilenstein {n}: {name}", waitFundText: "Die Bauherrschaft zahlt bis spätestens {date} ein. Beginnen Sie erst, wenn der Meilenstein als eingezahlt angezeigt wird.",
+    subPaidNote: "Zahlungen an Ihren Subunternehmer überweist die Partnerbank direkt an ihn.",
+    paymentsIntro: "Die Bauherrschaft zahlt jeden Meilenstein vor seinem Beginn ein. Nach der Freigabe zahlt die Partnerbank den Empfänger direkt aus.",
+    changesTitle: "Nachträge", changesIntro: "Mehrkosten laufen über Nachträge. Angenommene Nachträge werden zu neuen Meilensteinen.",
+    changeNew: "Nachtrag erfassen", changesEmpty: "Noch keine Nachträge.",
+    changeStatus: { pending: "Wartet auf Zustimmung", approved: "Angenommen", declined: "Abgelehnt" },
+    changeApprove: "Annehmen", changeDecline: "Ablehnen", changeWait: "Die Bauherrschaft prüft den Nachtrag.",
+    needSign: "Sobald der Vertrag unterschrieben ist, können Meilensteine eingezahlt werden.",
+    fundByText: "spätestens bis {date}", waitFundShort: "Noch nicht eingezahlt: bitte noch nicht beginnen.",
+    msDates: "{start} bis {due}", paidTo: "Zahlung direkt an {who}",
+    changeNewText: "Beschreiben Sie die zusätzliche Arbeit. Stimmt die Bauherrschaft zu, wird daraus ein neuer Meilenstein, der vor Beginn eingezahlt wird.",
+    changeTitleLabel: "Zusätzliche Arbeit", changeSampleTitle: "Fensterläden schleifen und neu streichen",
+    changeAmountLabel: "Betrag in CHF", changeReasonLabel: "Begründung und Abnahmekriterium",
+    changeSampleReason: "Die Fensterläden sind stärker verwittert als bei der Offerte sichtbar. Abnahme: alle Läden geschliffen und zweimal gestrichen.",
+    changeSubmit: "Nachtrag beantragen", changeMissing: "Bitte geben Sie eine Beschreibung und einen Betrag an.",
+    changeProposedToast: "Nachtrag beantragt. Die Bauherrschaft wird benachrichtigt.", changeApprovedToast: "Nachtrag angenommen. Er ist jetzt ein neuer Meilenstein.", changeDeclinedToast: "Nachtrag abgelehnt.",
     you: "Sie",
   },
   en: {
@@ -268,14 +310,15 @@ const T = {
     nextStep: "Your next step",
     next: {
       c_sign: ["Review and sign the contract", "{other} has sent you the contract with five milestones and already signed it."],
-      c_deposit: ["Deposit the budget", "Transfer CHF {amount}. Only then will the contractor start work."],
+      c_deposit: ["Fund milestone {n}", "“{name}” starts soon. Deposit CHF {amount} by {date} at the latest. Only then does the work begin."],
+      c_change: ["Review change order", "{other} requests a change order for CHF {amount}: “{title}”."],
       c_review: ["Review milestone {n}", "“{name}” has been marked as done. Check the work and approve or dispute it."],
       k_waitsign: ["Waiting for signature", "You have signed the contract. As soon as {other} signs, the smart contract becomes active."],
-      k_waitdeposit: ["Waiting for deposit", "Only start once the money is secured. You'll see it here as soon as it arrives."],
+      k_waitdeposit: ["Waiting for deposit", "Only start “{name}” once the client has funded the milestone. You'll see it here."],
       k_report: ["Mark milestone {n} as done", "Complete the tasks for “{name}” and mark the milestone as done with photos."],
       k_waitreview: ["Waiting for approval", "“{name}” has been reported. {other} is reviewing the work."],
       dispute: ["Resolve the disagreement", "Milestone {n} has been disputed. The next step is up to you."],
-      disputeWait: ["Disagreement being resolved", "The amount for milestone {n} stays secured until mediation is complete."],
+      disputeWait: ["Disagreement being resolved", "The amount for milestone {n} stays secured until the arbitrator has decided."],
       done: ["Project complete", "All milestones are accepted and settled."],
       idle: ["All done", "There's nothing for you to do right now."],
     },
@@ -287,10 +330,10 @@ const T = {
     contractTitle: "Contract {id}",
     status: { proposed: "Awaiting signature", active: "Active", completed: "Completed" },
     parties: "Parties", client: "Client", contractor: "Contractor",
-    kycId: "Identity verified", kycCompany: "Company verified ({uid})", kycBank: "Bank account confirmed",
-    terms: "Terms", total: "Contract value", fee: "billDsmart fee (0.3%)", feePaidBy: "paid by {who}",
-    currency: "Settlement", currencyVal: "Deposits and payouts in CHF. Locked in the smart contract as CHF stablecoin (1 token = 1 franc).",
-    disputeRule: "If you disagree", disputeRuleVal: "The amount stays locked. Mediation by an independent expert, carried out only after the result has been notarised.",
+    kycId: "Identity verified (partner bank)", kycCompany: "Company verified ({uid})", kycBank: "Bank account confirmed",
+    terms: "Terms", total: "Contract value", fee: "billDsmart fee (e.g. 0.3%)", feePaidBy: "paid by {who}",
+    currency: "Settlement", currencyVal: "The partner bank swaps each deposit 1:1 into Swiss franc stablecoin and places it in a separate smart contract per milestone. After approval it swaps back and pays CHF directly to the recipient.",
+    disputeRule: "If you disagree", disputeRuleVal: "The amount stays locked until an independent arbitrator has decided. The partner bank carries out the decision after it has been notarised.",
     msTable: "Milestones and release conditions", colMs: "Milestone", colCrit: "Acceptance criterion", colAmount: "Amount", colDue: "Due", colStatus: "Status", colDate: "Date",
     signatures: "Signatures", signedOn: "signed on {d}", notSigned: "not signed yet",
     agree: "I have read the terms and milestones and agree to them.",
@@ -298,67 +341,67 @@ const T = {
     signedToast: "Contract signed. The smart contract is active.",
     contractAddr: "Smart contract address", protocol: "Smart contract log",
     protocolHint: "Every step is recorded tamper-proof. Transaction IDs are simulated in this demo.",
-    token: "CHF stablecoin",
-    flowDeposited: "Deposited", flowLocked: "Locked in smart contract", flowPaid: "Paid to contractor", flowRefund: "Returned to client",
+    token: "franc stablecoin",
+    flowDeposited: "Deposited", flowLocked: "Locked in smart contract", flowPaid: "Paid to contractors", flowRefund: "Returned to client",
     depositTitle: "Deposit the budget", depositNeedSign: "Once the contract is signed, you can deposit the budget here.",
-    depositText: "Transfer the amount in Swiss francs to our partner bank. The regulated exchange partner swaps it 1:1 into CHF stablecoin and locks it in the smart contract. You don't need a wallet.",
-    payee: "Payee", payeeVal: "Partner bank (billDsmart escrow)", iban: "IBAN", ref: "Reference", amount: "Amount",
+    depositText: "Transfer the amount in Swiss francs to the partner bank's escrow account. The bank swaps it 1:1 into Swiss franc stablecoin and locks it in this milestone's smart contract. You don't need a wallet.",
+    payee: "Payee", payeeVal: "Partner bank escrow account", iban: "IBAN", ref: "Reference", amount: "Amount",
     inclFee: "incl. fee CHF {fee}",
     simulateDeposit: "Simulate payment",
-    depositSteps: ["Payment received at partner bank", "Swapped 1:1 into CHF stablecoin", "Locked in smart contract"],
+    depositSteps: ["Payment received in the escrow account", "Swapped 1:1 into stablecoin by the partner bank", "Locked in the milestone's smart contract"],
     depositDone: "Budget secured: {amount} {token} in the smart contract.",
     depositedOn: "Deposited on {d}: CHF {amount}",
     paymentsTable: "Payment schedule and open payments",
     payoutAccount: "Your payout account", payoutAccountText: "Approved amounts arrive in Swiss francs in this verified company account.",
     payoutsList: "Payments received", noPayouts: "No payouts yet.",
     refundAccount: "Your account for refunds",
-    ms: { open: "Open", reported: "Marked as done", disputed: "Disputed", paid: "Paid out", resolved: "Settled by mediation" },
+    ms: { unfunded: "Not funded yet", open: "Funded", reported: "Marked as done", disputed: "Disputed", paid: "Paid out", resolved: "Settled by arbitration" },
     due: "due {d}", criteria: "Acceptance criterion", tasks: "Tasks", addTask: "Add task", addTaskPh: "New task",
     tasksDone: "{a} of {b} done", evidence: "Evidence",
-    needDeposit: "Actions become available once the budget has been deposited.",
+    needDeposit: "Actions become available once the milestone has been funded.",
     reportBtn: "Mark as done", approveBtn: "Approve", disputeBtn: "Dispute",
     waitApproval: "Waiting for the client's approval", waitReport: "Contractor at work",
-    inDispute: "The amount stays locked until the disagreement is resolved.", toHelp: "Go to mediation",
+    inDispute: "The amount stays locked until the disagreement is resolved.", toHelp: "Go to arbitration",
     reportTitle: "Mark milestone {n} as done", reportNote: "Note to the client (optional)", reportPhoto: "Photos as evidence (optional)",
     reportOpenTasks: "Note: {n} tasks have not been ticked off yet.",
     reportSubmit: "Mark as done", reportedToast: "Milestone reported. The client will be notified.",
-    approveTitle: "Approve milestone {n}", approveText: "On approval, the smart contract releases {amount} {token}. The exchange partner swaps them into francs and the partner bank transfers CHF {amount} to {who}.",
+    approveTitle: "Approve milestone {n}", approveText: "On approval, the smart contract releases {amount} {token}. The partner bank swaps them into francs and transfers CHF {amount} directly to {who}.",
     approveSubmit: "Approve and pay out", approvedToast: "Approved. CHF {amount} is on its way to {who}.",
     disputeTitle: "Dispute milestone {n}", disputeText: "The amount of CHF {amount} stays locked. Describe what doesn't meet the acceptance criterion. You can then choose an independent expert together.",
     disputeReason: "What is wrong?", disputeReasonMissing: "Please briefly describe what is wrong.",
     disputeSubmit: "Dispute", disputedToast: "Disputed. The amount stays locked.",
-    disputeBusy: "A mediation is already running. Please complete it first.",
+    disputeBusy: "An arbitration is already running. Please complete it first.",
     cancel: "Cancel", close: "Close", save: "Save",
     chatTitle: "Project chat", chatPh: "Write a message", send: "Send", attach: "Attach file",
     docs: "Documents", docUpload: "Upload", docAll: "All",
-    docType: { plan: "Plan", invoice: "Invoice or quote", photo: "Photo", contract: "Contract", agreement: "Mediation", other: "Other" },
+    docType: { plan: "Plan", invoice: "Invoice or quote", photo: "Photo", contract: "Contract", agreement: "Arbitration decision", other: "Other" },
     uploadedBy: "{who}, {d}", comments: "Comments", commentPh: "Write a comment", commentBtn: "Comment", noComments: "No comments yet.",
     docDemo: "Sample document from the demo, no preview available.", docTooBig: "The file is too large for the demo storage. Only its name was saved.",
     docNoPreview: "No preview available.", openFile: "Open file", docType_label: "Type",
     attachedToast: "{name} uploaded.", storageFull: "The browser storage is full. Reset the demo or upload smaller files.",
     helpTitle: "Help with disagreements",
-    helpIntro: "If you disagree about a milestone, the money stays locked. billDsmart puts you in touch with independent experts all over Switzerland. The parties pay for the advice.",
-    helpSteps: ["Dispute", "Choose expert", "Mediation", "Upload result", "Notarisation", "Execution"],
+    helpIntro: "If you disagree about a milestone or change order, the money stays locked until an independent arbitrator has decided. billDsmart recommends experts all over Switzerland. The parties pay for the advice.",
+    helpSteps: ["Dispute", "Choose arbitrator", "Arbitration", "Upload decision", "Notarisation", "Executed by the partner bank"],
     noDispute: "There's no open disagreement right now. If the client doesn't accept a reported milestone, they choose “Dispute” there.",
     dOpen: "Milestone {n} “{name}” was disputed on {d} by {who}:",
-    dOpenNext: "Try to sort it out in the chat first. If you can't agree, propose an expert near you below.",
+    dOpenNext: "Try to sort it out in the chat first. If you can't agree, propose an arbitrator near you below.",
     dProposed: "{who} proposes {expert} ({city}) as the expert.",
     dProposedWait: "Waiting for {other} to agree.",
     accept: "Agree", proposeOther: "Propose someone else",
-    dAccepted: "Both parties have chosen {expert}. billDsmart has informed the expert by email and shared the project documents. Arrange a meeting directly.",
-    mediationDone: "Mediation is complete",
-    dUpload: "Upload the letter with the result of the mediation, for example the notary's letter. billDsmart will then automatically email the notary asking them to certify the letter with their signature.",
-    agreementFile: "Letter with the result (PDF or photo)", useSample: "Use the demo sample document",
-    outcome: "Agreed result: share for the contractor", outcomeVal: "{pct}% = CHF {a} to {k}, CHF {b} back to {c}",
+    dAccepted: "Both parties have chosen {expert}. billDsmart has informed the arbitrator by email and shared the project documents. Arrange a meeting directly.",
+    mediationDone: "Decision is available",
+    dUpload: "Upload the arbitrator's decision. billDsmart will then automatically email the notary asking them to certify the letter with their signature. Only then does the partner bank carry out the decision.",
+    agreementFile: "Arbitrator's decision (PDF or photo)", useSample: "Use the demo sample document",
+    outcome: "Decision: share for the recipient", outcomeVal: "{pct}% = CHF {a} to {k}, CHF {b} back to {c}",
     notaryName: "Notary's name", notaryDefault: "Sample Notary Office, Zurich", notaryEmail: "Notary's email",
     uploadSubmit: "Upload and notify notary",
     needFile: "Please upload the letter or use the sample document.",
     needNotary: "Please enter the notary's name and a valid email address.",
     dRequested: "The letter has been uploaded. billDsmart automatically asked {notary} for certification on {d}.",
-    dRequestedWait: "As soon as the certification arrives, the smart contract carries out the agreed split.",
+    dRequestedWait: "As soon as the certification arrives, the partner bank carries out the decision and releases the amount accordingly.",
     simulateNotary: "Simulate certification by the notary",
-    dResolved: "Done: {notary} certified the result on {d}. CHF {a} went to {k}, CHF {b} back to {c}.",
-    experts: "Independent experts", expertsHint: "Sample contacts, fictional. Sorted by distance to the site in Uster.",
+    dResolved: "Done: {notary} certified the decision on {d}. CHF {a} went to {k}, CHF {b} back to {c}.",
+    experts: "Independent arbitrators and experts", expertsHint: "Sample contacts, fictional. Sorted by distance to the site in Uster.",
     allCantons: "All cantons", allKinds: "All fields",
     kind: { mediation: "Mediation", arbitration: "Construction arbitration", law: "Construction law" },
     km: "{km} km", nearby: "Near you", propose: "Propose", chosen: "Chosen",
@@ -369,46 +412,74 @@ const T = {
     outbox: "Automatic emails from billDsmart", outboxEmpty: "No emails sent yet.",
     outboxNote: "In the demo, emails are shown here instead of being sent.",
     mailTo: "To", mailSubject: "Subject", mailSent: "Sent",
-    mailMediatorSubject: "New mediation request – contract {id}",
-    mailMediatorBody: "Hello\n\nIn the project “{project}” (contract {id}), {client} and {contractor} have chosen you as their independent expert.\n\nThe matter concerns milestone {n} “{name}” worth CHF {amount}. Reason for the dispute: “{reason}”\n\nThe project documents (contract, photos, chat on this milestone) have been shared with you. Please contact both parties directly.\n\nKind regards\nbillDsmart",
-    mailNotarySubject: "Request for certification: mediation result for contract {id}",
-    mailNotaryBody: "Hello {notary}\n\nIn the project “{project}” (contract {id}), {client} and {contractor} have completed a mediation on milestone {n} “{name}”. The letter “{file}” was uploaded to billDsmart on {d}.\n\nAgreed result: {pct}% (CHF {a}) to the contractor, CHF {b} back to the client.\n\nWe kindly ask you to certify the letter with your signature, confirming that it reflects the result of the mediation. You can view the document and upload the certification via the secure link in this email.\n\nThe smart contract will only carry out the split after your certification.\n\nKind regards\nbillDsmart\ncontact@billDsmart.ch",
-    premiumTitle: "All projects", premiumLead: "With Premium, general contractors and businesses with several sites run all projects in one dashboard and get extended reporting.",
-    premiumPrice: "CHF 290 per month", premiumUnlock: "Open preview", premiumPreview: "Preview with sample data",
+    mailMediatorSubject: "New arbitration request – contract {id}",
+    mailMediatorBody: "Hello\n\nIn the project “{project}” (contract {id}), {client} and {contractor} have chosen you as their independent arbitrator.\n\nThe matter concerns milestone {n} “{name}” worth CHF {amount}. Reason for the dispute: “{reason}”\n\nThe project documents (contract, photos, chat on this milestone) have been shared with you. Please contact both parties directly.\n\nKind regards\nbillDsmart",
+    mailNotarySubject: "Request for certification: decision on contract {id}",
+    mailNotaryBody: "Hello {notary}\n\nIn the project “{project}” (contract {id}), an independent arbitrator has decided on milestone {n} “{name}” between {client} and {contractor}. The letter “{file}” was uploaded to billDsmart on {d}.\n\nDecision: {pct}% (CHF {a}) to the recipient, CHF {b} back to the client.\n\nWe kindly ask you to certify the letter with your signature, confirming that it reflects the decision. You can view the document and upload the certification via the secure link in this email.\n\nThe partner bank will only carry out the split after your certification.\n\nKind regards\nbillDsmart\ncontact@billDsmart.ch",
+    premiumTitle: "All projects", premiumLead: "With Premium, general contractors and businesses with several sites run all projects in one dashboard and get extended reporting. Integration with construction and accounting software will follow.",
+    premiumPrice: "price on request", premiumUnlock: "Open preview", premiumPreview: "Preview with sample data",
     pProject: "Project", pClient: "Client", pVolume: "Volume", pLocked: "Secured", pPaid: "Paid out", pNext: "Next milestone",
     reportingTitle: "Extended reporting", rOpen: "Total open payments", rPaidMonth: "Paid out in the last 30 days", rApproval: "Average approval time", rDays: "{n} days",
-    rChart: "Payouts per month (all projects)", rExport: "Export for accounting (CSV)", planned: "planned",
+    rChart: "Payouts per month (all projects)", rExport: "Integration with construction and accounting software (ERP)", planned: "planned",
     profileTitle: "Profile and verification", company: "Company", person: "Person", address: "Address",
     kycTitle: "Verification (KYC)", kycDone: "completed",
-    kycSteps: { client: ["Identity confirmed (ID and selfie video)", "Bank account confirmed (test transfer)"], contractor: ["Company verified (UID and commercial register)", "Beneficial owner recorded", "Identity of authorised signatory confirmed", "Company account confirmed (test transfer)"] },
-    noWallet: "You don't need a wallet. The regulated partner carries out the checks under Swiss anti-money-laundering rules.",
+    kycSteps: { client: ["Identity confirmed by the partner bank (ID and selfie video)", "Bank account confirmed by the partner bank"], contractor: ["Company verified (UID and commercial register)", "Beneficial owner recorded", "Identity of authorised signatory confirmed", "Company account confirmed (test transfer)"] },
+    noWallet: "The partner bank carries out the checks, as it is subject to the Anti-Money Laundering Act. You don't need a wallet, and your personal data is not stored on the blockchain.",
     ev: {
       proposed: "{who} created and signed the contract.",
       signed: "{who} signed. The smart contract is active.",
-      deposit: "CHF {amount} received at the partner bank (incl. fee CHF {fee}).",
-      minted: "CHF {amount} swapped 1:1 into {token}.",
-      locked: "{amount} {token} locked in the smart contract.",
+      deposit: "Milestone {n}: CHF {amount} received in the escrow account (incl. fee CHF {fee}).",
+      minted: "Partner bank: CHF {amount} swapped 1:1 into {token}.",
+      locked: "Milestone {n}: {amount} {token} locked in the smart contract.",
       reported: "Milestone {n} “{name}” marked as done.",
       approved: "Milestone {n} “{name}” approved.",
-      released: "{amount} {token} released and swapped into francs.",
-      payout: "CHF {amount} transferred to {to}'s account.",
+      released: "{amount} {token} released, the partner bank swaps into francs.",
+      payout: "Partner bank: CHF {amount} transferred directly to {to}.",
       refund: "CHF {amount} transferred back to {to}.",
       disputed: "Milestone {n} disputed. CHF {amount} stays locked.",
       expertProposed: "{who} proposes {expert} as the expert.",
       expertAccepted: "Both parties have chosen {expert}.",
-      mediationDone: "Mediation on milestone {n} completed.",
-      agreementUploaded: "{who} uploaded the mediation result.",
+      mediationDone: "The arbitrator's decision on milestone {n} is available.",
+      agreementUploaded: "{who} uploaded the decision.",
       notaryEmailed: "Email to {notary}: request for certification.",
-      certified: "{notary} certified the result.",
+      certified: "{notary} certified the decision. The partner bank carries it out.",
+      changeProposed: "{who} requests the change order “{title}” for CHF {amount}.",
+      changeApproved: "Change order “{title}” approved. New milestone {n} for CHF {amount}.",
+      changeDeclined: "Change order “{title}” declined.",
       completed: "All milestones settled. Contract completed.",
       message: "{text}",
     },
-    msg1: "Hello Ms Sample. As discussed, here are the quote and the contract with five milestones. I've already signed.",
+    msg1: "Hello Ms Sample. As discussed, here are the quote and the contract with six milestones. Our subcontractor, Sample Scaffolding Ltd, will put up the scaffolding and is paid directly by the partner bank. I've already signed.",
     msg2: "Thank you, Mr Example. I'm uploading the stairwell floor plan and the colour concept here.",
     msg3: "Is the colour on the façade the one from the colour concept?",
     msg4: "Yes, exactly the colour from the concept. The façade is finished, photos are on the milestone.",
     cm1: "Please also paint the cellar door in the stairwell.", cm2: "Will do, it's included in the price.",
     reasonSample: "On the north side there are colour differences and runs in the paint.",
+    kpiUnfunded: "Not funded yet", subcontractor: "Subcontractor, paid directly",
+    subNote: "The subcontractor has no login of its own in this demo. It is verified by the partner bank and receives its payments directly, not via the contractor.",
+    feeVal: "{fee} on all milestones, due with each deposit. By default the client pays.",
+    fundingRule: "Deposits", fundingRuleVal: "Per milestone, at the latest one month before it starts. Work only begins once the milestone is funded.",
+    keysRule: "Access to the money", keysRuleVal: "Only the partner bank. It holds the admin keys of the smart contracts. billDsmart has no power of disposal.",
+    changeRule: "Change orders", changeRuleVal: "The contractor enters the amount and recipient. Once the client approves, the change order becomes a new milestone.",
+    colRecipient: "Recipient", colStart: "Start", colFundBy: "Fund by", changeTag: "Change order",
+    fundNext: "Fund by {date}", fundTitle: "Fund milestone {n}: {name}", fundBtn: "Deposit now", fundShort: "Fund",
+    fundDone: "Milestone {n} funded: {amount} {token} locked in the smart contract.",
+    waitFundTitle: "Next milestone {n}: {name}", waitFundText: "The client deposits by {date} at the latest. Only start once the milestone shows as funded.",
+    subPaidNote: "The partner bank pays your subcontractor directly.",
+    paymentsIntro: "The client funds each milestone before it starts. After approval, the partner bank pays the recipient directly.",
+    changesTitle: "Change orders", changesIntro: "Extra costs go through change orders. Approved change orders become new milestones.",
+    changeNew: "Submit change order", changesEmpty: "No change orders yet.",
+    changeStatus: { pending: "Awaiting approval", approved: "Approved", declined: "Declined" },
+    changeApprove: "Approve", changeDecline: "Decline", changeWait: "The client is reviewing the change order.",
+    needSign: "Once the contract is signed, milestones can be funded.",
+    fundByText: "by {date} at the latest", waitFundShort: "Not funded yet: please don't start.",
+    msDates: "{start} to {due}", paidTo: "Paid directly to {who}",
+    changeNewText: "Describe the extra work. If the client approves, it becomes a new milestone that is funded before it starts.",
+    changeTitleLabel: "Extra work", changeSampleTitle: "Sand and repaint the shutters",
+    changeAmountLabel: "Amount in CHF", changeReasonLabel: "Reason and acceptance criterion",
+    changeSampleReason: "The shutters are more weathered than was visible when quoting. Acceptance: all shutters sanded and painted twice.",
+    changeSubmit: "Request change order", changeMissing: "Please enter a description and an amount.",
+    changeProposedToast: "Change order requested. The client will be notified.", changeApprovedToast: "Change order approved. It is now a new milestone.", changeDeclinedToast: "Change order declined.",
     you: "You",
   },
 };
@@ -437,7 +508,7 @@ const hex = (n) => Array.from({ length: n }, () => "0123456789abcdef"[Math.floor
 const txId = () => "0x" + hex(64);
 const short = (h) => h.slice(0, 8) + "…" + h.slice(-6);
 const nextId = (p) => p + (++state.seq);
-const partyName = (role) => (role === "contractor" ? PEOPLE.contractor.org : PEOPLE.client.name);
+const partyName = (role) => (role === "client" ? PEOPLE.client.name : (PEOPLE[role] ? PEOPLE[role].org : role));
 const msIndex = (id) => state.milestones.findIndex((m) => m.id === id);
 const msById = (id) => state.milestones.find((m) => m.id === id);
 
@@ -468,19 +539,19 @@ function sys(key, p = {}, ts = Date.now()) {
 function buildState(scenario) {
   const now = Date.now();
   state = {
-    version: 1, scenario, seq: 100,
+    version: 3, scenario, seq: 100,
     contract: {
       id: "BDS-2026-0147",
-      address: "0x7a3f91c4e2b8d05a6f1e9c3b7d2a48e0f5c6c21e",
       title: { de: "Malerarbeiten Musterweg 5, Uster", en: "Painting works Sample Street 5, Uster" },
       status: "proposed", signedContractorAt: now - 2 * DAY, signedClientAt: null, feeShareClient: 100,
     },
-    deposit: null,
     milestones: MS_SEED.map((m) => ({
-      id: m.id, name: m.name, criteria: m.criteria, amount: m.amount, due: now + m.dueDays * DAY,
-      status: "open", reportedAt: null, paidAt: null, note: "", evidence: [], resolution: null,
+      id: m.id, name: m.name, criteria: m.criteria, amount: m.amount, recipient: m.recipient,
+      start: now + m.startDays * DAY, due: now + m.dueDays * DAY, address: "0x" + hex(40),
+      status: "unfunded", fundedAt: null, reportedAt: null, paidAt: null, note: "", evidence: [], resolution: null,
       tasks: m.tasks.map((text, j) => ({ id: `${m.id}t${j}`, text, done: false })),
     })),
+    changes: [],
     docs: [
       { id: "d1", name: { de: "Offerte_Malerarbeiten_Musterweg5.pdf", en: "Quote_painting_works_SampleStreet5.pdf" }, type: "invoice", size: 184000, by: "contractor", ts: now - 2 * DAY - 3600000, data: null, comments: [] },
       { id: "d2", name: { de: "Vertrag_BDS-2026-0147.pdf", en: "Contract_BDS-2026-0147.pdf" }, type: "contract", size: 96000, by: "contractor", ts: now - 2 * DAY - 3500000, data: null, comments: [] },
@@ -499,37 +570,57 @@ function buildState(scenario) {
   log("proposed", { who: "contractor" }, now - 2 * DAY);
 
   if (scenario === "running") {
+    // Projekt läuft seit gut drei Wochen: Starttermine nach vorne verschieben
+    const shift = 34 * DAY;
+    state.milestones.forEach((m) => { m.start -= shift; m.due -= shift; });
     const c = state.contract;
-    c.status = "active"; c.signedClientAt = now - 20 * DAY; c.signedContractorAt = now - 21 * DAY;
-    state.ledger[0].ts = now - 21 * DAY;
-    state.messages[0].ts = now - 21 * DAY; state.messages[1].ts = now - 20 * DAY - 7200000;
-    state.docs.forEach((d, i) => { d.ts = now - (21 - i * 0.3) * DAY; });
-    log("signed", { who: "client" }, now - 20 * DAY);
-    const fee = TOTAL * FEE_RATE;
-    state.deposit = { ts: now - 19 * DAY, amount: TOTAL, fee };
-    log("deposit", { amount: TOTAL + fee, fee }, now - 19 * DAY);
-    log("minted", { amount: TOTAL }, now - 19 * DAY + 60000);
-    log("locked", { amount: TOTAL }, now - 19 * DAY + 120000);
-    // Meilenstein 1 ausbezahlt
-    const m1 = state.milestones[0];
+    c.status = "active"; c.signedClientAt = now - 30 * DAY; c.signedContractorAt = now - 31 * DAY;
+    state.ledger[0].ts = now - 31 * DAY;
+    state.messages[0].ts = now - 31 * DAY; state.messages[1].ts = now - 30 * DAY - 7200000;
+    state.docs.forEach((d, i) => { d.ts = now - (31 - i * 0.3) * DAY; });
+    log("signed", { who: "client" }, now - 30 * DAY);
+    const [m1, m2, m3, m4] = state.milestones;
+    fundSeed(m1, now - 29 * DAY); fundSeed(m2, now - 29 * DAY + 3600000);
+    // Meilenstein 1 (Gerüst) direkt an den Subunternehmer ausbezahlt
     m1.tasks.forEach((x) => (x.done = true));
-    state.docs.push({ id: "d5", name: { de: "Geruest_und_Abdeckung.svg", en: "Scaffolding_and_masking.svg" }, type: "photo", size: 2600, by: "contractor", ts: now - 14 * DAY, data: both(imgScaffold), comments: [] });
-    m1.evidence = ["d5"]; m1.status = "paid"; m1.reportedAt = now - 14 * DAY; m1.paidAt = now - 13 * DAY;
-    log("reported", { n: 1, ms: "m1" }, now - 14 * DAY);
-    log("approved", { n: 1, ms: "m1" }, now - 13 * DAY);
-    log("released", { amount: m1.amount }, now - 13 * DAY + 60000);
-    log("payout", { amount: m1.amount, to: "contractor" }, now - 13 * DAY + 120000);
-    // Meilenstein 2 gemeldet
-    const m2 = state.milestones[1];
+    paySeed(m1, now - 3 * DAY - 7200000);
+    // Meilenstein 2 ausbezahlt
     m2.tasks.forEach((x) => (x.done = true));
+    state.docs.push({ id: "d5", name: { de: "Geruest_und_Abdeckung.svg", en: "Scaffolding_and_masking.svg" }, type: "photo", size: 2600, by: "contractor", ts: now - 3 * DAY, data: both(imgScaffold), comments: [] });
+    m2.evidence = ["d5"];
+    paySeed(m2, now - 2 * DAY);
+    // Meilenstein 3 eingezahlt und fertig gemeldet
+    fundSeed(m3, now - 12 * DAY);
+    m3.tasks.forEach((x) => (x.done = true));
     state.messages.push({ id: "c3", from: "client", key: "msg3", ts: now - 6 * DAY });
     state.docs.push({ id: "d6", name: { de: "Fassade_Sued_fertig.svg", en: "South_facade_done.svg" }, type: "photo", size: 2800, by: "contractor", ts: now - 1 * DAY, data: both(imgFacade), comments: [] });
-    m2.evidence = ["d6"]; m2.status = "reported"; m2.reportedAt = now - 1 * DAY;
+    m3.evidence = ["d6"]; m3.status = "reported"; m3.reportedAt = now - 1 * DAY;
     state.messages.push({ id: "c4", from: "contractor", key: "msg4", ts: now - 1 * DAY + 60000, docs: ["d6"] });
-    log("reported", { n: 2, ms: "m2" }, now - 1 * DAY);
-    state.milestones[2].tasks[0].done = true;
+    log("reported", { n: 3, ms: "m3" }, now - 1 * DAY);
+    m4.tasks[0].done = true;
+    // Offener Nachtrag
+    state.changes.push({ id: "n1", title: { de: "Kellertüren und Kellerabgang streichen", en: "Paint cellar doors and cellar stairs" },
+      reason: { de: "Bei der Begehung wurde vereinbart, auch die Kellertüren und den Kellerabgang zu streichen.", en: "During the site visit it was agreed to also paint the cellar doors and cellar stairs." },
+      amount: 1800, recipient: "contractor", by: "contractor", ts: now - 5 * 3600000, status: "pending" });
+    log("changeProposed", { who: "contractor", change: "n1", amount: 1800 }, now - 5 * 3600000);
   }
   save();
+}
+
+function fundSeed(m, ts) {
+  const fee = m.amount * FEE_RATE, n = msIndex(m.id) + 1;
+  m.status = "open"; m.fundedAt = ts; m.fee = fee;
+  log("deposit", { n, amount: m.amount + fee, fee }, ts);
+  log("minted", { amount: m.amount }, ts + 60000);
+  log("locked", { n, amount: m.amount }, ts + 120000);
+}
+function paySeed(m, ts) {
+  const n = msIndex(m.id) + 1;
+  m.status = "paid"; m.reportedAt = ts - DAY; m.paidAt = ts;
+  log("reported", { n, ms: m.id }, ts - DAY);
+  log("approved", { n, ms: m.id }, ts);
+  log("released", { amount: m.amount }, ts + 60000);
+  log("payout", { amount: m.amount, to: m.recipient }, ts + 120000);
 }
 
 function load() {
@@ -546,13 +637,16 @@ function save() {
 
 /* ---------- Kennzahlen ---------- */
 function money() {
-  let paid = 0, refunded = 0;
+  let paid = 0, refunded = 0, deposited = 0;
   state.ledger.forEach((l) => {
     if (l.key === "payout") paid += l.p.amount;
     if (l.key === "refund") refunded += l.p.amount;
+    if (l.key === "deposit") deposited += l.p.amount;
   });
-  const locked = state.deposit ? TOTAL - paid - refunded : 0;
-  return { paid, refunded, locked, open: TOTAL - paid - refunded, deposited: state.deposit ? state.deposit.amount + state.deposit.fee : 0 };
+  const locked = state.milestones.filter((m) => ["open", "reported", "disputed"].includes(m.status)).reduce((s, m) => s + m.amount, 0);
+  const unfunded = state.milestones.filter((m) => m.status === "unfunded").reduce((s, m) => s + m.amount, 0);
+  const total = contractTotal();
+  return { paid, refunded, locked, unfunded, deposited, total, open: total - paid - refunded };
 }
 const doneCount = () => state.milestones.filter((m) => m.status === "paid").length;
 
@@ -566,13 +660,34 @@ const Actions = {
     log("signed", { who: "client" });
     sys("signed", { who: "client" });
   },
-  deposit() {
-    const fee = TOTAL * FEE_RATE;
-    state.deposit = { ts: Date.now(), amount: TOTAL, fee };
-    log("deposit", { amount: TOTAL + fee, fee });
-    log("minted", { amount: TOTAL });
-    log("locked", { amount: TOTAL });
-    sys("locked", { amount: TOTAL });
+  fund(id) {
+    const m = msById(id), n = msIndex(id) + 1, fee = m.amount * FEE_RATE;
+    m.status = "open"; m.fundedAt = Date.now(); m.fee = fee;
+    log("deposit", { n, amount: m.amount + fee, fee });
+    log("minted", { amount: m.amount });
+    log("locked", { n, amount: m.amount });
+    sys("locked", { n, amount: m.amount });
+  },
+  proposeChange(role, title, reason, amount, recipient) {
+    const id = nextId("n");
+    state.changes.push({ id, title, reason, amount, recipient, by: role, ts: Date.now(), status: "pending" });
+    log("changeProposed", { who: role, change: id, amount });
+    sys("changeProposed", { who: role, change: id, amount });
+  },
+  decideChange(id, approve) {
+    const ch = state.changes.find((k) => k.id === id);
+    ch.status = approve ? "approved" : "declined"; ch.decidedAt = Date.now();
+    if (!approve) { log("changeDeclined", { change: id }); sys("changeDeclined", { change: id }); return; }
+    const last = state.milestones.reduce((mx, m) => Math.max(mx, m.due), Date.now());
+    const msId = nextId("m");
+    state.milestones.push({
+      id: msId, name: ch.title, criteria: ch.reason, amount: ch.amount, recipient: ch.recipient, change: id,
+      start: Math.max(Date.now() + 7 * DAY, last - 14 * DAY), due: last + 7 * DAY, address: "0x" + hex(40),
+      status: "unfunded", fundedAt: null, reportedAt: null, paidAt: null, note: "", evidence: [], resolution: null, tasks: [],
+    });
+    if (state.contract.status === "completed") state.contract.status = "active";
+    log("changeApproved", { change: id, n: state.milestones.length, amount: ch.amount });
+    sys("changeApproved", { change: id, n: state.milestones.length, amount: ch.amount });
   },
   report(id, note, docIds) {
     const m = msById(id), n = msIndex(id) + 1;
@@ -587,8 +702,8 @@ const Actions = {
     m.status = "paid"; m.paidAt = Date.now();
     log("approved", { n, ms: id });
     log("released", { amount: m.amount });
-    log("payout", { amount: m.amount, to: "contractor" });
-    sys("payout", { amount: m.amount, to: "contractor" });
+    log("payout", { amount: m.amount, to: m.recipient });
+    sys("payout", { amount: m.amount, to: m.recipient });
     Actions.checkComplete();
   },
   dispute(id, reason) {
@@ -636,7 +751,7 @@ const Actions = {
     const a = Math.round(m.amount * d.pct / 100), b = m.amount - a;
     d.stage = "resolved"; d.resolvedAt = Date.now();
     log("certified", { notary: d.notary });
-    if (a > 0) { log("released", { amount: a }); log("payout", { amount: a, to: "contractor" }); }
+    if (a > 0) { log("released", { amount: a }); log("payout", { amount: a, to: m.recipient }); }
     if (b > 0) { log("refund", { amount: b, to: "client" }); }
     m.status = "paid"; m.paidAt = Date.now(); m.resolution = { pct: d.pct, a, b };
     sys("certified", { notary: d.notary });
@@ -664,6 +779,7 @@ function evText(e) {
   if (p.to) p.to = partyName(p.to);
   if (p.ms) p.name = loc(msById(p.ms).name);
   if (p.expert) p.expert = expertName(p.expert);
+  if (p.change) { const ch = state.changes.find((k) => k.id === p.change); p.title = ch ? loc(ch.title) : ""; }
   return fill(x.ev[e.key] || e.key, p);
 }
 
@@ -681,28 +797,30 @@ function nextAction() {
   if (d && d.stage !== "resolved") {
     const n = msIndex(d.ms) + 1;
     const myTurn = (d.stage === "proposed" && d.proposedBy !== role) || d.stage === "open" || d.stage === "accepted" || d.stage === "mediation_done";
-    return { k: myTurn ? x.next.dispute : x.next.disputeWait, v: { n }, go: "help" };
+    return { k: myTurn ? x.next.dispute : x.next.disputeWait, v: { n }, go: "help", act: myTurn };
   }
+  const pendingChange = state.changes.find((k) => k.status === "pending");
+  const reported = state.milestones.find((m) => m.status === "reported");
+  const unfunded = state.milestones.find((m) => m.status === "unfunded");
+  const working = state.milestones.find((m) => m.status === "open");
   if (role === "client") {
-    if (c.status === "proposed") return { k: x.next.c_sign, v: { other: o }, go: "contract" };
-    if (!state.deposit) return { k: x.next.c_deposit, v: { amount: num(TOTAL * (1 + FEE_RATE)) }, go: "payments" };
-    const r = state.milestones.find((m) => m.status === "reported");
-    if (r) return { k: x.next.c_review, v: { n: msIndex(r.id) + 1, name: loc(r.name) }, go: "milestones" };
+    if (c.status === "proposed") return { k: x.next.c_sign, v: { other: o }, go: "contract", act: true };
+    if (reported) return { k: x.next.c_review, v: { n: msIndex(reported.id) + 1, name: loc(reported.name) }, go: "milestones", act: true };
+    if (pendingChange) return { k: x.next.c_change, v: { other: o, amount: num(pendingChange.amount), title: loc(pendingChange.title) }, go: "milestones", act: true };
+    if (unfunded && !working) return { k: x.next.c_deposit, v: { n: msIndex(unfunded.id) + 1, name: loc(unfunded.name), amount: num(unfunded.amount * (1 + FEE_RATE)), date: fmtDate(Math.max(fundBy(unfunded), Date.now())) }, go: "payments", act: true };
+    if (unfunded) return { k: x.next.c_deposit, v: { n: msIndex(unfunded.id) + 1, name: loc(unfunded.name), amount: num(unfunded.amount * (1 + FEE_RATE)), date: fmtDate(Math.max(fundBy(unfunded), Date.now())) }, go: "payments", act: true };
     return { k: x.next.idle };
   }
   if (c.status === "proposed") return { k: x.next.k_waitsign, v: { other: o }, go: "contract" };
-  if (!state.deposit) return { k: x.next.k_waitdeposit, go: "payments" };
-  const r = state.milestones.find((m) => m.status === "reported");
-  const open = state.milestones.find((m) => m.status === "open");
-  if (open) return { k: x.next.k_report, v: { n: msIndex(open.id) + 1, name: loc(open.name) }, go: "milestones" };
-  if (r) return { k: x.next.k_waitreview, v: { name: loc(r.name), other: o }, go: "milestones" };
+  if (working) return { k: x.next.k_report, v: { n: msIndex(working.id) + 1, name: loc(working.name) }, go: "milestones", act: true };
+  if (reported) return { k: x.next.k_waitreview, v: { name: loc(reported.name), other: o }, go: "milestones" };
+  if (unfunded) return { k: x.next.k_waitdeposit, v: { name: loc(unfunded.name) }, go: "payments" };
   return { k: x.next.idle };
 }
 
 function navBadges() {
-  const role = session.role, b = {};
-  const na = nextAction();
-  if (na.go && na.k !== t().next.k_waitsign && na.k !== t().next.k_waitdeposit && na.k !== t().next.k_waitreview && na.k !== t().next.disputeWait) b[na.go] = 1;
+  const b = {}, na = nextAction();
+  if (na.go && na.act) b[na.go] = 1;
   if (state.dispute && state.dispute.stage !== "resolved") b.help = 1;
   return b;
 }
@@ -762,7 +880,7 @@ function vOverview() {
   <div class="kpis">
     <div class="kpi"><span>${x.kpiLocked}</span><strong>${chf(m.locked)}</strong><small>${num(m.locked)} ${x.token}</small></div>
     <div class="kpi"><span>${x.kpiPaid}</span><strong class="kpi-paid">${chf(m.paid)}</strong></div>
-    <div class="kpi"><span>${x.kpiOpen}</span><strong>${chf(m.open)}</strong></div>
+    <div class="kpi"><span>${x.kpiUnfunded}</span><strong>${chf(m.unfunded)}</strong></div>
     <div class="kpi"><span>${x.kpiProgress}</span><strong>${fill(x.kpiProgressVal, { a: doneCount(), b: state.milestones.length })}</strong></div>
   </div>
   ${msBar()}
@@ -782,24 +900,22 @@ function vOverview() {
 
 function msBar() {
   const x = t();
-  return `<div class="ms-bar" aria-hidden="true">${state.milestones.map((m, i) => {
-    const key = m.status === "paid" ? "paid" : m.status;
-    const cls = state.deposit ? key : "nodeposit";
-    return `<div class="ms-seg ms-seg-${cls}" style="flex-grow:${m.amount}"><span>${i + 1}</span></div>`;
-  }).join("")}</div>
+  return `<div class="ms-bar" aria-hidden="true">${state.milestones.map((m, i) =>
+    `<div class="ms-seg ms-seg-${m.status}" style="flex-grow:${m.amount}"><span>${i + 1}</span></div>`).join("")}</div>
   <ul class="legend legend-app" aria-hidden="true">
-    <li><i class="swatch swatch-held"></i>${x.ms.open}</li><li><i class="swatch swatch-reported"></i>${x.ms.reported}</li>
-    <li><i class="swatch swatch-disputed"></i>${x.ms.disputed}</li><li><i class="swatch swatch-paid"></i>${x.ms.paid}</li>
+    <li><i class="swatch swatch-unfunded"></i>${x.ms.unfunded}</li><li><i class="swatch swatch-held"></i>${x.ms.open}</li>
+    <li><i class="swatch swatch-reported"></i>${x.ms.reported}</li><li><i class="swatch swatch-disputed"></i>${x.ms.disputed}</li><li><i class="swatch swatch-paid"></i>${x.ms.paid}</li>
   </ul>`;
 }
 
 function partyCard(role) {
   const x = t(), p = PEOPLE[role];
-  const checks = role === "contractor" ? [fill(x.kycCompany, { uid: p.uid }), x.kycId, x.kycBank] : [x.kycId, x.kycBank];
+  const checks = role === "client" ? [x.kycId, x.kycBank] : [fill(x.kycCompany, { uid: p.uid }), x.kycId, x.kycBank];
+  const label = { client: x.client, contractor: x.contractor, sub1: x.subcontractor }[role];
   return `<div class="party">
     <span class="avatar avatar-lg avatar-${role}" aria-hidden="true">${p.initials}</span>
     <div>
-      <p class="party-role">${role === "client" ? x.client : x.contractor}</p>
+      <p class="party-role">${label}</p>
       <p class="party-name">${esc(p.org || p.name)}</p>
       ${p.org ? `<p class="party-sub">${esc(p.name)}</p>` : ""}
       <p class="party-sub">${esc(p.address)}</p>
@@ -811,7 +927,7 @@ function partyCard(role) {
 /* ---------- Smart Contract ---------- */
 function vContract() {
   const x = t(), c = state.contract, role = session.role;
-  const fee = TOTAL * FEE_RATE;
+  const total = contractTotal();
   const canSign = role === "client" && c.status === "proposed";
   return `
   <div class="page-head">
@@ -820,24 +936,27 @@ function vContract() {
   </div>
   <section class="card">
     <h2 class="card-title">${x.parties}</h2>
-    <div class="grid-2 grid-tight">${partyCard("client")}${partyCard("contractor")}</div>
+    <div class="grid-3">${partyCard("client")}${partyCard("contractor")}${partyCard("sub1")}</div>
+    <p class="muted small">${x.subNote}</p>
   </section>
   <section class="card">
     <h2 class="card-title">${x.terms}</h2>
     <dl class="terms">
-      <div><dt>${x.total}</dt><dd><strong>${chf(TOTAL)}</strong></dd></div>
-      <div><dt>${x.fee}</dt><dd>${chf(fee)}, ${fill(x.feePaidBy, { who: x.client })}</dd></div>
+      <div><dt>${x.total}</dt><dd><strong>${chf(total)}</strong></dd></div>
+      <div><dt>${x.fee}</dt><dd>${fill(x.feeVal, { fee: chf(total * FEE_RATE) })}</dd></div>
+      <div><dt>${x.fundingRule}</dt><dd>${x.fundingRuleVal}</dd></div>
       <div><dt>${x.currency}</dt><dd>${x.currencyVal}</dd></div>
+      <div><dt>${x.keysRule}</dt><dd>${x.keysRuleVal}</dd></div>
+      <div><dt>${x.changeRule}</dt><dd>${x.changeRuleVal}</dd></div>
       <div><dt>${x.disputeRule}</dt><dd>${x.disputeRuleVal}</dd></div>
-      <div><dt>${x.contractAddr}</dt><dd><code>${short(c.address)}</code></dd></div>
     </dl>
   </section>
   <section class="card">
     <h2 class="card-title">${x.msTable}</h2>
     <div class="table-wrap"><table class="table">
-      <thead><tr><th>#</th><th>${x.colMs}</th><th>${x.colCrit}</th><th class="num">${x.colAmount}</th><th>${x.colDue}</th><th>${x.colStatus}</th></tr></thead>
-      <tbody>${state.milestones.map((m, i) => `<tr><td>${i + 1}</td><td><strong>${esc(loc(m.name))}</strong></td><td>${esc(loc(m.criteria))}</td><td class="num">${chf(m.amount)}</td><td>${fmtDate(m.due)}</td><td>${statusBadge(m)}</td></tr>`).join("")}</tbody>
-      <tfoot><tr><td></td><td colspan="2"><strong>${x.total}</strong></td><td class="num"><strong>${chf(TOTAL)}</strong></td><td colspan="2"></td></tr></tfoot>
+      <thead><tr><th>#</th><th>${x.colMs}</th><th>${x.colCrit}</th><th>${x.colRecipient}</th><th class="num">${x.colAmount}</th><th>${x.colStart}</th><th>${x.colStatus}</th><th>Smart Contract</th></tr></thead>
+      <tbody>${state.milestones.map((m, i) => `<tr><td>${i + 1}</td><td><strong>${esc(loc(m.name))}</strong>${m.change ? ` <span class="badge">${x.changeTag}</span>` : ""}</td><td>${esc(loc(m.criteria))}</td><td>${esc(partyName(m.recipient))}</td><td class="num">${chf(m.amount)}</td><td>${fmtDate(m.start)}</td><td>${statusBadge(m)}</td><td><code>${short(m.address)}</code></td></tr>`).join("")}</tbody>
+      <tfoot><tr><td></td><td colspan="3"><strong>${x.total}</strong></td><td class="num"><strong>${chf(total)}</strong></td><td colspan="3"></td></tr></tfoot>
     </table></div>
   </section>
   <section class="card">
@@ -862,69 +981,108 @@ function vContract() {
 /* ---------- Zahlungen ---------- */
 function vPayments() {
   const x = t(), role = session.role, m = money(), c = state.contract;
-  const fee = TOTAL * FEE_RATE;
-  let depositBlock = "";
-  if (role === "client") {
-    if (c.status === "proposed") depositBlock = `<section class="card card-muted"><h2 class="card-title">${x.depositTitle}</h2><p>${x.depositNeedSign}</p><button type="button" class="btn btn-secondary btn-small" data-action="nav" data-view="contract">${x.nav.contract}</button></section>`;
-    else if (!state.deposit) depositBlock = `
+  const nextUnfunded = state.milestones.find((k) => k.status === "unfunded");
+  let fundBlock = "";
+  if (c.status === "proposed") {
+    fundBlock = `<section class="card card-muted"><h2 class="card-title">${x.depositTitle}</h2><p>${x.depositNeedSign}</p><button type="button" class="btn btn-secondary btn-small" data-action="nav" data-view="contract">${x.nav.contract}</button></section>`;
+  } else if (nextUnfunded) {
+    const n = msIndex(nextUnfunded.id) + 1, fee = nextUnfunded.amount * FEE_RATE;
+    fundBlock = role === "client" ? `
       <section class="card card-next">
-        <h2>${x.depositTitle}</h2>
+        <p class="card-kicker">${fill(x.fundNext, { date: fmtDate(Math.max(fundBy(nextUnfunded), Date.now())) })}</p>
+        <h2>${fill(x.fundTitle, { n, name: esc(loc(nextUnfunded.name)) })}</h2>
         <p>${x.depositText}</p>
-        <dl class="payslip">
-          <div><dt>${x.payee}</dt><dd>${x.payeeVal}</dd></div>
-          <div><dt>${x.iban}</dt><dd><code>CH00 0000 0000 0000 0000 9</code></dd></div>
-          <div><dt>${x.ref}</dt><dd><code>${c.id}</code></dd></div>
-          <div><dt>${x.amount}</dt><dd><strong>${chf(TOTAL + fee)}</strong> <small>${fill(x.inclFee, { fee: num(fee) })}</small></dd></div>
-        </dl>
-        <ol class="deposit-steps" id="deposit-steps">${x.depositSteps.map((s, i) => `<li class="${ui.deposit > i ? "done" : ""}">${s}</li>`).join("")}</ol>
-        <button type="button" class="btn btn-primary" data-action="simulate-deposit" ${ui.deposit ? "disabled" : ""}>${x.simulateDeposit}</button>
+        <p class="pay-amount"><strong>${chf(nextUnfunded.amount + fee)}</strong> <small>${fill(x.inclFee, { fee: num(fee) })}</small></p>
+        <button type="button" class="btn btn-primary" data-action="fund" data-ms="${nextUnfunded.id}">${x.fundBtn}</button>
+      </section>` : `
+      <section class="card card-muted">
+        <h2 class="card-title">${fill(x.waitFundTitle, { n, name: esc(loc(nextUnfunded.name)) })}</h2>
+        <p>${fill(x.waitFundText, { date: fmtDate(Math.max(fundBy(nextUnfunded), Date.now())) })}</p>
       </section>`;
-    else depositBlock = `<p class="note-ok">${fill(x.depositedOn, { d: fmtDate(state.deposit.ts), amount: num(state.deposit.amount + state.deposit.fee) })}</p>`;
   }
-  const payouts = state.ledger.filter((l) => l.key === "payout" || l.key === "refund");
+  const myPayouts = state.ledger.filter((l) => l.key === "payout" && (role === "contractor" ? l.p.to === "contractor" : true));
   const accountBlock = role === "contractor" ? `
     <section class="card">
       <h2 class="card-title">${x.payoutAccount}</h2>
       <p>${x.payoutAccountText}</p>
       <p class="iban"><code>${PEOPLE.contractor.iban}</code> <span class="muted">${esc(PEOPLE.contractor.org)}</span></p>
       <h3 class="sub-title">${x.payoutsList}</h3>
-      ${payouts.filter((p) => p.key === "payout").length ? `<ul class="activity">${payouts.filter((p) => p.key === "payout").reverse().map((p) => `<li><time>${fmtDT(p.ts)}</time><span><strong>${chf(p.p.amount)}</strong></span></li>`).join("")}</ul>` : `<p class="muted">${x.noPayouts}</p>`}
-    </section>` : (state.deposit ? `
+      ${myPayouts.length ? `<ul class="activity">${myPayouts.slice().reverse().map((p) => `<li><time>${fmtDT(p.ts)}</time><span><strong>${chf(p.p.amount)}</strong></span></li>`).join("")}</ul>` : `<p class="muted">${x.noPayouts}</p>`}
+      <p class="muted small">${x.subPaidNote}</p>
+    </section>` : `
     <section class="card">
       <h2 class="card-title">${x.refundAccount}</h2>
       <p class="iban"><code>${PEOPLE.client.iban}</code> <span class="muted">${esc(PEOPLE.client.name)}</span></p>
-    </section>` : "");
+    </section>`;
   return `
-  <div class="page-head"><h1>${x.nav.payments}</h1></div>
+  <div class="page-head"><h1>${x.nav.payments}</h1><p>${x.paymentsIntro}</p></div>
   <ol class="money-flow">
     <li><span>${x.flowDeposited}</span><strong>${chf(m.deposited)}</strong><small>CHF</small></li>
     <li class="mf-key"><span>${x.flowLocked}</span><strong>${num(m.locked)}</strong><small>${x.token}</small></li>
     <li><span>${x.flowPaid}</span><strong>${chf(m.paid)}</strong><small>CHF</small></li>
     <li><span>${x.flowRefund}</span><strong>${chf(m.refunded)}</strong><small>CHF</small></li>
   </ol>
-  ${depositBlock}
+  ${fundBlock}
   <section class="card">
     <h2 class="card-title">${x.paymentsTable}</h2>
     <div class="table-wrap"><table class="table">
-      <thead><tr><th>#</th><th>${x.colMs}</th><th class="num">${x.colAmount}</th><th>${x.colDue}</th><th>${x.colStatus}</th><th>${x.colDate}</th></tr></thead>
-      <tbody>${state.milestones.map((ms, i) => `<tr><td>${i + 1}</td><td>${esc(loc(ms.name))}</td><td class="num">${chf(ms.amount)}${ms.resolution ? `<br><small>${chf(ms.resolution.a)} / ${chf(ms.resolution.b)}</small>` : ""}</td><td>${fmtDate(ms.due)}</td><td>${statusBadge(ms)}</td><td>${ms.paidAt ? fmtDate(ms.paidAt) : "–"}</td></tr>`).join("")}</tbody>
-      <tfoot><tr><td></td><td><strong>${x.kpiOpen}</strong></td><td class="num"><strong>${chf(m.open)}</strong></td><td colspan="3"></td></tr></tfoot>
+      <thead><tr><th>#</th><th>${x.colMs}</th><th>${x.colRecipient}</th><th class="num">${x.colAmount}</th><th>${x.colFundBy}</th><th>${x.colStatus}</th><th>${x.colDate}</th></tr></thead>
+      <tbody>${state.milestones.map((ms, i) => {
+        const canFund = role === "client" && c.status !== "proposed" && ms.status === "unfunded";
+        const date = ms.paidAt ? fmtDate(ms.paidAt) : ms.fundedAt ? fmtDate(ms.fundedAt) : "–";
+        return `<tr><td>${i + 1}</td><td>${esc(loc(ms.name))}</td><td>${esc(partyName(ms.recipient))}</td><td class="num">${chf(ms.amount)}${ms.resolution ? `<br><small>${chf(ms.resolution.a)} / ${chf(ms.resolution.b)}</small>` : ""}</td><td>${ms.status === "unfunded" ? fmtDate(Math.max(fundBy(ms), Date.now())) : "–"}</td><td>${statusBadge(ms)}${canFund ? ` <button type="button" class="btn btn-secondary btn-xs" data-action="fund" data-ms="${ms.id}">${x.fundShort}</button>` : ""}</td><td>${date}</td></tr>`;
+      }).join("")}</tbody>
+      <tfoot><tr><td></td><td colspan="2"><strong>${x.kpiOpen}</strong></td><td class="num"><strong>${chf(m.open)}</strong></td><td colspan="3"></td></tr></tfoot>
     </table></div>
   </section>
   ${accountBlock}`;
 }
 
+function openFund(id) {
+  const x = t(), m = msById(id), n = msIndex(id) + 1, fee = m.amount * FEE_RATE;
+  modal(`<h2>${fill(x.fundTitle, { n, name: esc(loc(m.name)) })}</h2>
+    <p>${x.depositText}</p>
+    <dl class="payslip">
+      <div><dt>${x.payee}</dt><dd>${x.payeeVal}</dd></div>
+      <div><dt>${x.iban}</dt><dd><code>CH00 0000 0000 0000 0000 9</code></dd></div>
+      <div><dt>${x.ref}</dt><dd><code>${state.contract.id}-M${n}</code></dd></div>
+      <div><dt>${x.amount}</dt><dd><strong>${chf(m.amount + fee)}</strong> <small>${fill(x.inclFee, { fee: num(fee) })}</small></dd></div>
+      <div><dt>${x.colFundBy}</dt><dd>${fmtDate(Math.max(fundBy(m), Date.now()))}</dd></div>
+    </dl>
+    <ol class="deposit-steps" id="deposit-steps">${x.depositSteps.map((st) => `<li>${st}</li>`).join("")}</ol>
+    <div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="modal-close">${x.cancel}</button><button type="button" class="btn btn-primary" data-action="simulate-fund" data-ms="${id}">${x.simulateDeposit}</button></div>`);
+}
+
 /* ---------- Meilensteine und Aufgaben ---------- */
 function vMilestones() {
   const x = t(), role = session.role;
-  const active = state.contract.status !== "proposed" && !!state.deposit;
+  const signed = state.contract.status !== "proposed";
+  const pending = state.changes.filter((k) => k.status === "pending");
+  const decided = state.changes.filter((k) => k.status !== "pending");
+  const changes = `
+  <section class="card">
+    <div class="docs-head">
+      <div><h2 class="card-title">${x.changesTitle}</h2><p class="muted small">${x.changesIntro}</p></div>
+      ${role === "contractor" && signed ? `<button type="button" class="btn btn-secondary btn-small" data-action="change-new">${x.changeNew}</button>` : ""}
+    </div>
+    ${pending.length || decided.length ? `<ul class="changes">${pending.concat(decided).map((ch) => `<li class="change change-${ch.status}">
+      <div class="change-main"><strong>${esc(loc(ch.title))}</strong><small>${chf(ch.amount)}, ${x.colRecipient}: ${esc(partyName(ch.recipient))}, ${fmtDate(ch.ts)}</small><p>${esc(loc(ch.reason))}</p></div>
+      <div class="change-side"><span class="badge badge-ch-${ch.status}">${x.changeStatus[ch.status]}</span>
+        ${ch.status === "pending" && role === "client" ? `<button type="button" class="btn btn-primary btn-small" data-action="change-approve" data-ch="${ch.id}">${x.changeApprove}</button><button type="button" class="btn btn-danger btn-small" data-action="change-decline" data-ch="${ch.id}">${x.changeDecline}</button>` : ""}
+        ${ch.status === "pending" && role === "contractor" ? `<small class="muted">${x.changeWait}</small>` : ""}
+      </div></li>`).join("")}</ul>` : `<p class="muted">${x.changesEmpty}</p>`}
+  </section>`;
   return `
-  <div class="page-head"><h1>${x.nav.milestones}</h1>${active ? "" : `<p class="note-warn">${x.needDeposit}</p>`}</div>
+  <div class="page-head"><h1>${x.nav.milestones}</h1>${signed ? "" : `<p class="note-warn">${x.needSign}</p>`}</div>
   ${msBar()}
+  ${changes}
   <ol class="ms-list">${state.milestones.map((m, i) => {
     const done = m.tasks.filter((k) => k.done).length;
     let actions = "";
-    if (active) {
+    if (signed) {
+      if (m.status === "unfunded") actions = role === "client"
+        ? `<button type="button" class="btn btn-primary btn-small" data-action="fund" data-ms="${m.id}">${x.fundShort}</button><span class="muted small">${fill(x.fundByText, { date: fmtDate(Math.max(fundBy(m), Date.now())) })}</span>`
+        : `<span class="small warn-text">${x.waitFundShort}</span>`;
       if (m.status === "open") actions = role === "contractor" ? `<button type="button" class="btn btn-primary btn-small" data-action="report" data-ms="${m.id}">${x.reportBtn}</button>` : `<span class="muted small">${x.waitReport}</span>`;
       if (m.status === "reported") actions = role === "client" ? `<button type="button" class="btn btn-primary btn-small" data-action="approve" data-ms="${m.id}">${x.approveBtn}</button><button type="button" class="btn btn-danger btn-small" data-action="dispute" data-ms="${m.id}">${x.disputeBtn}</button>` : `<span class="muted small">${x.waitApproval}</span>`;
       if (m.status === "disputed") actions = `<span class="small warn-text">${x.inDispute}</span><button type="button" class="btn btn-secondary btn-small" data-action="nav" data-view="help">${x.toHelp}</button>`;
@@ -933,7 +1091,7 @@ function vMilestones() {
     return `<li class="ms-card ms-card-${m.status}">
       <header class="ms-head">
         <span class="ms-num">${m.status === "paid" ? "✓" : i + 1}</span>
-        <div class="ms-title"><h2>${esc(loc(m.name))}</h2><p>${chf(m.amount)} <span class="muted">${fill(x.due, { d: fmtDate(m.due) })}</span></p></div>
+        <div class="ms-title"><h2>${esc(loc(m.name))}${m.change ? ` <span class="badge">${x.changeTag}</span>` : ""}</h2><p>${chf(m.amount)} <span class="muted">${fill(x.msDates, { start: fmtDate(m.start), due: fmtDate(m.due) })}</span></p><p class="ms-recipient">${fill(x.paidTo, { who: esc(partyName(m.recipient)) })}</p></div>
         ${statusBadge(m)}
       </header>
       <p class="ms-crit"><strong>${x.criteria}:</strong> ${esc(loc(m.criteria))}</p>
@@ -945,7 +1103,7 @@ function vMilestones() {
         </div>
         ${ev.length ? `<div class="ms-evidence"><h3 class="sub-title">${x.evidence}</h3><div class="thumbs">${ev.map(thumb).join("")}</div></div>` : ""}
       </div>
-      ${m.resolution ? `<p class="note-ok">${fill(x.outcomeVal, { pct: m.resolution.pct, a: num(m.resolution.a), b: num(m.resolution.b), k: PEOPLE.contractor.org, c: PEOPLE.client.name })}</p>` : ""}
+      ${m.resolution ? `<p class="note-ok">${fill(x.outcomeVal, { pct: m.resolution.pct, a: num(m.resolution.a), b: num(m.resolution.b), k: esc(partyName(m.recipient)), c: esc(PEOPLE.client.name) })}</p>` : ""}
       ${actions ? `<div class="ms-actions">${actions}</div>` : ""}
     </li>`;
   }).join("")}</ol>`;
@@ -1110,7 +1268,7 @@ function vHelp() {
         <label class="check"><input type="checkbox" name="sample" checked> <span>${x.useSample}</span></label>
         <div class="field"><label for="ag-pct">${x.outcome}</label>
           <input type="range" id="ag-pct" name="pct" min="0" max="100" step="5" value="${d.pct}" data-action="pct">
-          <output id="ag-pct-out">${fill(x.outcomeVal, { pct: d.pct, a: num(a), b: num(m.amount - a), k: esc(PEOPLE.contractor.org), c: esc(PEOPLE.client.name) })}</output></div>
+          <output id="ag-pct-out">${fill(x.outcomeVal, { pct: d.pct, a: num(a), b: num(m.amount - a), k: esc(partyName(m.recipient)), c: esc(PEOPLE.client.name) })}</output></div>
         <div class="form-row">
           <div class="field"><label for="ag-notary">${x.notaryName}</label><input id="ag-notary" name="notary" value="${esc(x.notaryDefault)}"></div>
           <div class="field"><label for="ag-notary-email">${x.notaryEmail}</label><input id="ag-notary-email" name="notaryEmail" type="email" value="notariat@example.com"></div>
@@ -1127,7 +1285,7 @@ function vHelp() {
         <button type="button" class="btn btn-primary btn-small" data-action="certify">${x.simulateNotary}</button>`;
     }
     if (d.stage === "resolved") {
-      body = `<p class="note-ok">${fill(x.dResolved, { notary: esc(d.notary), d: fmtDate(d.resolvedAt), a: num(m.resolution.a), b: num(m.resolution.b), k: esc(PEOPLE.contractor.org), c: esc(PEOPLE.client.name) })}</p>`;
+      body = `<p class="note-ok">${fill(x.dResolved, { notary: esc(d.notary), d: fmtDate(d.resolvedAt), a: num(m.resolution.a), b: num(m.resolution.b), k: esc(partyName(m.recipient)), c: esc(PEOPLE.client.name) })}</p>`;
     }
     panel = `<section class="card card-dispute">${head}${body}</section>`;
   }
@@ -1185,7 +1343,7 @@ function vPremium() {
   const x = t(), m = money();
   const nextMs = state.milestones.find((k) => k.status !== "paid");
   const rows = [
-    { p: loc(state.contract.title), c: PEOPLE.client.name, v: TOTAL, l: m.locked, pd: m.paid, n: nextMs ? loc(nextMs.name) : "–", live: true },
+    { p: loc(state.contract.title), c: PEOPLE.client.name, v: contractTotal(), l: m.locked, pd: m.paid, n: nextMs ? loc(nextMs.name) : "–", live: true },
     { p: loc({ de: "Neubau EFH Seeblick, Maur", en: "New detached house Lakeview, Maur" }), c: loc({ de: "Familie Beispiel", en: "The Example family" }), v: 36000, l: 21000, pd: 15000, n: loc({ de: "Innenausbau", en: "Interior finishing" }) },
     { p: loc({ de: "Schulhaus Matte, Sanierung, Dübendorf", en: "Matte school renovation, Dübendorf" }), c: loc({ de: "Schulgemeinde (Beispiel)", en: "School district (sample)" }), v: 124000, l: 88000, pd: 36000, n: loc({ de: "Turnhalle", en: "Gym" }) },
     { p: loc({ de: "Büro Bahnhofplatz, Umbau, Uster", en: "Station Square office refit, Uster" }), c: loc({ de: "Muster Immobilien AG", en: "Sample Real Estate Ltd" }), v: 22500, l: 0, pd: 22500, n: "–" },
@@ -1286,7 +1444,24 @@ document.addEventListener("click", (e) => {
       Auth.logout(); session = null; showLogin(otherEmail); break;
     }
     case "scenario": buildState(el.dataset.s); ui.deposit = 0; view = "overview"; render(); toast(fill(x.resetDone, { s: el.dataset.s === "start" ? x.scenStart : x.scenRunning })); break;
-    case "simulate-deposit": runDeposit(); break;
+    case "fund": openFund(el.dataset.ms); break;
+    case "simulate-fund": runFund(el.dataset.ms, el); break;
+    case "change-new": {
+      modal(`<h2>${x.changeNew}</h2><p>${x.changeNewText}</p>
+        <form data-form="change">
+          <div class="field"><label for="ch-title">${x.changeTitleLabel}</label><input id="ch-title" name="title" maxlength="120" value="${esc(x.changeSampleTitle)}"></div>
+          <div class="form-row">
+            <div class="field"><label for="ch-amount">${x.changeAmountLabel}</label><input id="ch-amount" name="amount" type="number" min="100" step="100" value="1500"></div>
+            <div class="field"><label for="ch-recipient">${x.colRecipient}</label><select id="ch-recipient" name="recipient">${RECIPIENTS.map((r) => `<option value="${r}">${esc(partyName(r))}</option>`).join("")}</select></div>
+          </div>
+          <div class="field"><label for="ch-reason">${x.changeReasonLabel}</label><textarea id="ch-reason" name="reason" rows="3" maxlength="1000">${esc(x.changeSampleReason)}</textarea></div>
+          <p class="field-error" id="ch-error"></p>
+          <div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="modal-close">${x.cancel}</button><button type="submit" class="btn btn-primary">${x.changeSubmit}</button></div>
+        </form>`);
+      break;
+    }
+    case "change-approve": Actions.decideChange(el.dataset.ch, true); commit(x.changeApprovedToast); break;
+    case "change-decline": Actions.decideChange(el.dataset.ch, false); commit(x.changeDeclinedToast); break;
     case "report": {
       const m = msById(el.dataset.ms), n = msIndex(m.id) + 1;
       const openTasks = m.tasks.filter((k) => !k.done).length;
@@ -1303,13 +1478,13 @@ document.addEventListener("click", (e) => {
     case "approve": {
       const m = msById(el.dataset.ms), n = msIndex(m.id) + 1;
       modal(`<h2>${fill(x.approveTitle, { n })}</h2><p><strong>${esc(loc(m.name))}</strong></p>
-        <p>${fill(x.approveText, { amount: num(m.amount), token: x.token, who: esc(PEOPLE.contractor.org) })}</p>
+        <p>${fill(x.approveText, { amount: num(m.amount), token: x.token, who: esc(partyName(m.recipient)) })}</p>
         <div class="modal-actions"><button type="button" class="btn btn-secondary" data-action="modal-close">${x.cancel}</button><button type="button" class="btn btn-primary" data-action="approve-confirm" data-ms="${m.id}">${x.approveSubmit}</button></div>`);
       break;
     }
     case "approve-confirm": {
       const m = msById(el.dataset.ms);
-      Actions.approve(m.id); closeModal(); commit(fill(x.approvedToast, { amount: num(m.amount), who: PEOPLE.contractor.org })); break;
+      Actions.approve(m.id); closeModal(); commit(fill(x.approvedToast, { amount: num(m.amount), who: partyName(m.recipient) })); break;
     }
     case "dispute": {
       if (state.dispute && state.dispute.stage !== "resolved") { toast(x.disputeBusy); break; }
@@ -1359,7 +1534,7 @@ document.addEventListener("input", (e) => {
   const el = e.target;
   if (el.matches('[data-action="pct"]')) {
     const d = state.dispute, m = msById(d.ms), pct = Number(el.value), a = m.amount * pct / 100;
-    $("#ag-pct-out").textContent = fill(t().outcomeVal, { pct, a: num(a), b: num(m.amount - a), k: PEOPLE.contractor.org, c: PEOPLE.client.name });
+    $("#ag-pct-out").textContent = fill(t().outcomeVal, { pct, a: num(a), b: num(m.amount - a), k: partyName(m.recipient), c: PEOPLE.client.name });
   }
 });
 
@@ -1384,6 +1559,13 @@ document.addEventListener("submit", async (e) => {
       const reason = String(fd.get("reason") || "").trim();
       if (!reason) { $("#dp-error").textContent = x.disputeReasonMissing; return; }
       Actions.dispute(form.dataset.ms, reason); closeModal(); view = "help"; commit(x.disputedToast); break;
+    }
+    case "change": {
+      const title = String(fd.get("title") || "").trim(), reason = String(fd.get("reason") || "").trim();
+      const amount = Math.round(Number(fd.get("amount")));
+      if (!title || !(amount > 0)) { $("#ch-error").textContent = x.changeMissing; return; }
+      Actions.proposeChange(role, title, reason, amount, String(fd.get("recipient")));
+      closeModal(); commit(x.changeProposedToast); break;
     }
     case "task-add": {
       const text = String(fd.get("text") || "").trim();
@@ -1412,7 +1594,7 @@ document.addEventListener("submit", async (e) => {
       if (!notary || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(notaryEmail)) { err.textContent = x.needNotary; return; }
       let doc;
       if (file) [doc] = await readFiles([file], "agreement");
-      else doc = { id: nextId("d"), name: { de: "Schlichtungsvereinbarung_Meilenstein.pdf", en: "Mediation_agreement_milestone.pdf" }, type: "agreement", size: 120000, by: role, ts: Date.now(), data: null, comments: [] };
+      else doc = { id: nextId("d"), name: { de: "Entscheid_Schiedsperson_Meilenstein.pdf", en: "Arbitration_decision_milestone.pdf" }, type: "agreement", size: 120000, by: role, ts: Date.now(), data: null, comments: [] };
       addDocs([doc]);
       Actions.uploadAgreement(role, doc.id, Number(fd.get("pct")), notary, notaryEmail);
       commit(x.notaryToast); break;
@@ -1428,19 +1610,21 @@ window.addEventListener("storage", (e) => {
   if (e.key === STORE_KEY && session) { load(); render(); }
 });
 
-function runDeposit() {
-  ui.deposit = 0; render();
+function runFund(id, btn) {
   const x = t();
-  const tick = () => {
-    ui.deposit += 1;
-    const lis = document.querySelectorAll("#deposit-steps li");
-    lis.forEach((li, i) => li.classList.toggle("done", i < ui.deposit));
-    if (ui.deposit < 3) setTimeout(tick, 700);
-    else setTimeout(() => { Actions.deposit(); ui.deposit = 0; commit(fill(x.depositDone, { amount: num(TOTAL), token: x.token })); }, 600);
-  };
-  const btn = document.querySelector('[data-action="simulate-deposit"]');
   if (btn) btn.disabled = true;
-  setTimeout(tick, 300);
+  let step = 0;
+  const tick = () => {
+    step += 1;
+    document.querySelectorAll("#deposit-steps li").forEach((li, i) => li.classList.toggle("done", i < step));
+    if (step < 3) setTimeout(tick, 650);
+    else setTimeout(() => {
+      const m = msById(id);
+      Actions.fund(id); closeModal();
+      commit(fill(x.fundDone, { n: msIndex(id) + 1, amount: num(m.amount), token: x.token }));
+    }, 550);
+  };
+  setTimeout(tick, 250);
 }
 
 /* ==========================================================
