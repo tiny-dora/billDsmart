@@ -513,13 +513,8 @@ h3 {
 
 /* Preise */
 .pricing {
-  display: flex;
-  flex-direction: column;
-  gap: 32px;
-}
-.pricing-tiers {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   gap: 32px;
   align-items: stretch;
 }
@@ -528,14 +523,7 @@ h3 {
   border-radius: var(--radius-m);
 }
 .calculator { background: var(--bg); }
-.subscription { background: var(--bg); display: flex; flex-direction: column; }
-.premium {
-  background: var(--surface);
-  border: 1.5px solid var(--navy);
-  display: flex; flex-direction: column;
-}
-.premium .btn { margin-top: auto; align-self: flex-start; }
-.premium-for { font-weight: 500; color: var(--muted); font-size: 1rem; }
+.subscription { background: var(--surface); border: 1.5px solid var(--navy); display: flex; flex-direction: column; }
 .price-main { font-size: 1.0625rem; margin-bottom: 12px; }
 .price-number {
   display: block;
@@ -544,27 +532,6 @@ h3 {
   line-height: 1.05;
   letter-spacing: -.02em;
   font-variant-numeric: tabular-nums;
-}
-
-.checklist { list-style: none; margin: 8px 0 28px; padding: 0; }
-.checklist li {
-  padding: 10px 0 10px 30px;
-  border-top: 1px solid var(--line);
-  position: relative;
-}
-.checklist li::before {
-  content: "";
-  position: absolute; left: 2px; top: 16px;
-  width: 14px; height: 8px;
-  border-left: 2.5px solid var(--orange);
-  border-bottom: 2.5px solid var(--orange);
-  transform: rotate(-45deg);
-}
-.checklist li.planned { color: var(--muted); }
-.checklist li.planned::before {
-  border: 1.5px dashed var(--muted);
-  width: 12px; height: 12px; top: 15px;
-  transform: none; border-radius: 50%;
 }
 
 /* Formulare */
@@ -723,7 +690,7 @@ input[type="range"] {
   .site-nav a { display: block; padding: 14px 0; border-bottom: 1px solid var(--line); }
   .site-nav a:hover { border-bottom-color: var(--line); color: var(--muted); }
 
-  .hero-grid, .split, .pricing-tiers { grid-template-columns: 1fr; }
+  .hero-grid, .split, .pricing { grid-template-columns: 1fr; }
   .hero-copy { padding-top: 0; }
   .callouts { grid-template-columns: 1fr; }
 }
@@ -944,6 +911,7 @@ input[type="range"] {
 
 /* Zahlungsfluss mit billDsmart */
 .flow-diagram { display: flex; justify-content: center; }
+.flow-note { margin-top: 18px; text-align: center; color: var(--muted); font-size: .875rem; }
 .flowcol { margin: 0; padding: clamp(20px, 3vw, 32px); border-radius: var(--radius-m); background: var(--surface); border: 2px solid var(--navy); display: flex; flex-direction: column; align-items: center; max-width: 440px; width: 100%; }
 .fbox { background: var(--surface); border: 1.5px solid var(--navy); border-radius: var(--radius-s); padding: 12px 18px; text-align: center; font-weight: 600; min-width: 200px; display: flex; flex-direction: column; gap: 2px; }
 .fbox small { font-weight: 400; color: var(--muted); font-size: .875rem; }
