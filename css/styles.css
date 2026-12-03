@@ -777,7 +777,8 @@ input[type="range"] {
 }
 .persona-avatar-client { background: var(--orange); }
 .persona-role { margin: 0; color: var(--muted); font-size: .9375rem; }
-.persona-quote { font-size: 1.125rem; font-weight: 500; color: var(--navy); margin-bottom: 22px; }
+.persona-quote { font-size: 1.125rem; font-weight: 500; color: var(--navy); margin-bottom: 14px; }
+.persona-benefit { margin: 0; color: var(--muted); font-size: .9375rem; line-height: 1.5; }
 .pg { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .pg-col h4 { margin: 0 0 8px; font-size: 1rem; }
 .pg-col ul { margin: 0; padding: 0; list-style: none; }
@@ -937,6 +938,8 @@ input[type="range"] {
 
 /* Zahlungsfluss heute vs. billDsmart */
 .flowcompare { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(24px, 5vw, 72px); }
+.flowcompare:has(> .flowcol:only-child) { grid-template-columns: 1fr; justify-items: center; }
+.flowcompare:has(> .flowcol:only-child) .flowcol { max-width: 420px; width: 100%; }
 .flowcol { margin: 0; padding: clamp(20px, 3vw, 32px); border-radius: var(--radius-m); background: var(--bg); display: flex; flex-direction: column; align-items: center; }
 .flowcol-new { background: var(--surface); border: 2px solid var(--navy); }
 .flowcol figcaption { align-self: flex-start; font-weight: 700; font-size: 1.25rem; margin-bottom: 18px; color: var(--navy); }
