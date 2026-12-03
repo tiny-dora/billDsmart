@@ -921,7 +921,7 @@ input[type="range"] {
 .farrow::after { content: ""; position: absolute; left: calc(50% - 6px); bottom: 0; border: 6px solid transparent; border-top: 8px solid var(--navy); border-bottom: 0; }
 .fpair { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding-top: 24px; align-self: stretch; }
 .fpair::before { content: ""; position: absolute; top: 0; left: 22%; right: 22%; height: 2px; background: var(--navy); }
-.fpair .fbox { min-width: 0; position: relative; padding-inline: 10px; }
+.fpair .fbox { min-width: 0; position: relative; padding-inline: 8px; overflow-wrap: break-word; hyphens: auto; font-size: .9375rem; }
 .fpair .fbox::before { content: ""; position: absolute; top: -24px; left: 50%; width: 2px; height: 16px; background: var(--navy); }
 .fpair .fbox::after { content: ""; position: absolute; top: -9px; left: calc(50% - 5px); border: 6px solid transparent; border-top: 8px solid var(--navy); border-bottom: 0; }
 .fcontract { font-size: .75rem; color: var(--muted); border-top: 1.5px dashed var(--muted); padding-top: 2px; }
