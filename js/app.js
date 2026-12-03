@@ -18,12 +18,12 @@ const MAX_FILE = 800 * 1024; // grössere Dateien werden nur mit Namen gespeiche
 /* ---------- Personen im Demo-Vertrag (fiktiv) ---------- */
 const PEOPLE_RAW = {
   client: {
-    name: { de: "Nina Muster", en: "Nina Sample" }, first: "Nina", org: "", initials: { de: "NM", en: "NS" },
+    name: { de: "Nina Smith", en: "Nina Smith" }, first: "Nina", org: "", initials: { de: "NS", en: "NS" },
     email: "private.client@gmail.com", address: { de: "Musterweg 5, 8610 Uster", en: "Sample Street 5, 8610 Uster" },
     iban: "CH00 0000 0000 0000 0000 1",
   },
   contractor: {
-    name: { de: "Sandro Beispiel", en: "Sandro Example" }, first: "Sandro", org: { de: "Malerei Beispiel GmbH", en: "Example Painting Ltd" }, initials: { de: "SB", en: "SE" },
+    name: { de: "Sandro Berkly", en: "Sandro Berkly" }, first: "Sandro", org: { de: "Malerei Beispiel GmbH", en: "Example Painting Ltd" }, initials: { de: "SB", en: "SB" },
     email: "constructor@gmail.com", address: { de: "Werkstrasse 1, 8610 Uster", en: "Workshop Road 1, 8610 Uster" },
     uid: "CHE-000.000.001", iban: "CH00 0000 0000 0000 0000 2",
   },
@@ -259,8 +259,8 @@ const T = {
       completed: "Alle Meilensteine abgerechnet. Vertrag abgeschlossen.",
       message: "{text}",
     },
-    msg1: "Guten Tag Frau Muster. Wie besprochen schicke ich Ihnen die Offerte und den Vertrag mit sechs Meilensteinen. Das Gerüst stellt unser Subunternehmer, die Gerüstbau Muster AG. Sie wird direkt von der Partnerbank bezahlt. Ich habe bereits unterschrieben.",
-    msg2: "Danke, Herr Beispiel. Den Grundriss vom Treppenhaus und das Farbkonzept lade ich hier hoch.",
+    msg1: "Guten Tag Frau Smith. Wie besprochen schicke ich Ihnen die Offerte und den Vertrag mit sechs Meilensteinen. Das Gerüst stellt unser Subunternehmer, die Gerüstbau Muster AG. Sie wird direkt von der Partnerbank bezahlt. Ich habe bereits unterschrieben.",
+    msg2: "Danke, Herr Berkly. Den Grundriss vom Treppenhaus und das Farbkonzept lade ich hier hoch.",
     msg3: "Ist der Farbton an der Fassade wie im Farbkonzept?",
     msg4: "Ja, genau der Farbton aus dem Konzept. Die Fassade ist fertig, Fotos sind beim Meilenstein.",
     cm1: "Bitte im Treppenhaus auch die Kellertüre mitstreichen.", cm2: "Machen wir, ist im Preis inbegriffen.",
@@ -449,8 +449,8 @@ const T = {
       completed: "All milestones settled. Contract completed.",
       message: "{text}",
     },
-    msg1: "Hello Ms Sample. As discussed, here are the quote and the contract with six milestones. Our subcontractor, Sample Scaffolding Ltd, will put up the scaffolding and is paid directly by the partner bank. I've already signed.",
-    msg2: "Thank you, Mr Example. I'm uploading the stairwell floor plan and the colour concept here.",
+    msg1: "Hello Ms Smith. As discussed, here are the quote and the contract with six milestones. Our subcontractor, Sample Scaffolding Ltd, will put up the scaffolding and is paid directly by the partner bank. I've already signed.",
+    msg2: "Thank you, Mr Berkly. I'm uploading the stairwell floor plan and the colour concept here.",
     msg3: "Is the colour on the façade the one from the colour concept?",
     msg4: "Yes, exactly the colour from the concept. The façade is finished, photos are on the milestone.",
     cm1: "Please also paint the cellar door in the stairwell.", cm2: "Will do, it's included in the price.",

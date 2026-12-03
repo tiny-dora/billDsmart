@@ -20,10 +20,10 @@ Zugriff haben nur eingeladene Personen (Settings → Collaborators im Report-Rep
 
 | Rolle | E-Mail | Passwort |
 |---|---|---|
-| Private Bauherrschaft (Nina Muster) | private.client@gmail.com | 12345678 |
-| Unternehmer (Malerei Beispiel GmbH / Example Painting Ltd) | constructor@gmail.com | 87654321 |
+| Private Bauherrschaft (Nina Smith) | private.client@gmail.com | 12345678 |
+| Unternehmer (Malerei Beispiel GmbH / Example Painting Ltd, Inhaber Sandro Berkly) | constructor@gmail.com | 87654321 |
 
-Beide sehen **denselben Vertrag** (Malerarbeiten Musterweg 5, Uster ZH, CHF 48'000, fünf Meilensteine). Namen, Firmen, Adressen, Dokumente und Beispielbilder wechseln mit der Sprache: auf Englisch z. B. Nina Sample, Example Painting Ltd, Sample Street 5.
+Beide sehen **denselben Vertrag** (Malerarbeiten Musterweg 5, Uster ZH, CHF 48'000, fünf Meilensteine). Namen, Firmen, Adressen, Dokumente und Beispielbilder wechseln mit der Sprache; der Name bleibt auf Englisch derselbe: Nina Smith, Example Painting Ltd, Sample Street 5.
 Ablauf zum Durchspielen (nach dem Report, Kapitel 3):
 Bauherrschaft unterschreibt → zahlt **vor jedem Meilenstein** dessen Betrag ein (CHF → Partnerbank tauscht 1:1 in Franken-Stablecoin → Smart Contract pro Meilenstein) →
 Unternehmer meldet den Meilenstein fertig → Bauherrschaft gibt frei → Partnerbank zahlt **direkt** an den Empfänger (Generalunternehmer bzw. Unternehmer oder Subunternehmer, im Beispiel Gerüstbau Muster AG).
