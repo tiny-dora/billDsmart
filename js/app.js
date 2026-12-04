@@ -228,6 +228,11 @@ const T = {
     mailNotaryBody: "Guten Tag {notary}\n\nIm Projekt «{project}» (Vertrag {id}) hat eine unabhängige Schiedsperson über Meilenstein {n} «{name}» zwischen {client} und {contractor} entschieden. Das Schreiben «{file}» wurde am {d} auf billDsmart hochgeladen.\n\nEntscheid: {pct} % (CHF {a}) an den Empfänger, CHF {b} zurück an die Bauherrschaft.\n\nWir bitten Sie, das Schreiben mit Ihrer Unterschrift zu beglaubigen und damit zu bestätigen, dass es dem Entscheid entspricht. Über den sicheren Link in dieser E-Mail können Sie das Dokument einsehen und die Beglaubigung hochladen.\n\nErst nach Ihrer Beglaubigung setzt die Partnerbank die Aufteilung um.\n\nFreundliche Grüsse\nbillDsmart\ncontact@billDsmart.ch",
     premiumTitle: "Alle Projekte", premiumLead: "Mit Premium führen Generalunternehmer und Betriebe mit mehreren Baustellen alle Projekte in einem Dashboard und erhalten erweitertes Reporting. Später kommt die Anbindung an Bau- und Buchhaltungssoftware dazu.",
     premiumPrice: "Preis auf Anfrage", premiumUnlock: "Vorschau öffnen", premiumPreview: "Vorschau mit Beispieldaten",
+    subTitle: "Subunternehmer finden", subLead: "Empfehlungen aus dem Netzwerk, gefiltert nach Ort und Gewerk.",
+    subLocation: "Ort", subTrade: "Gewerk", subAll: "Alle", subInvite: "Zu Projekt einladen", subRating: "Bewertung",
+    gcTitle: "Empfohlene Unternehmer", gcLead: "Generalunternehmer, die sich für Kundenempfehlungen gelistet haben, gefiltert nach Ort und Gewerk.",
+    gcRequest: "Offerte anfragen",
+
     pProject: "Projekt", pClient: "Bauherrschaft", pVolume: "Volumen", pLocked: "Gesichert", pPaid: "Ausbezahlt", pNext: "Nächster Meilenstein",
     reportingTitle: "Erweitertes Reporting", rOpen: "Offene Zahlungen total", rPaidMonth: "Ausbezahlt in den letzten 30 Tagen", rApproval: "Durchschnittliche Freigabedauer", rDays: "{n} Tage",
     rChart: "Auszahlungen pro Monat (alle Projekte)", rExport: "Anbindung an Bau- und Buchhaltungssoftware (ERP)", planned: "geplant",
@@ -235,6 +240,10 @@ const T = {
     kycTitle: "Verifizierung (KYC)", kycDone: "abgeschlossen",
     kycSteps: { client: ["Identität durch die Partnerbank bestätigt (Ausweis und Selfie-Video)", "Bankkonto durch die Partnerbank bestätigt"], contractor: ["Firma geprüft (UID und Handelsregister)", "Wirtschaftlich berechtigte Person erfasst", "Identität der zeichnungsberechtigten Person bestätigt", "Firmenkonto bestätigt (Testüberweisung)"] },
     noWallet: "Die Prüfung macht die Partnerbank, weil sie als Bank dem Geldwäschereigesetz untersteht. Sie brauchen keine Wallet, und Ihre Personendaten stehen nicht auf der Blockchain.",
+    listingTitle: "Eintrag auf der Plattform",
+    listingLead: "Lassen Sie sich potenziellen Bauherrschaften empfehlen. Ihr Firmenprofil, Gewerk und Ihre Bewertungen werden dann in der Suche angezeigt.",
+    listingOn: "Für Kundenempfehlungen sichtbar", listingOnDesc: "Ihr Profil erscheint bei passenden Projekten in der Empfehlungsliste.",
+    listingOff: "Nicht gelistet", listingOffDesc: "Ihr Profil wird keinen neuen Bauherrschaften vorgeschlagen.",
     ev: {
       proposed: "{who} hat den Vertrag erstellt und unterschrieben.",
       signed: "{who} hat unterschrieben. Der Smart Contract ist aktiv.",
@@ -418,6 +427,11 @@ const T = {
     mailNotaryBody: "Hello {notary}\n\nIn the project “{project}” (contract {id}), an independent arbitrator has decided on milestone {n} “{name}” between {client} and {contractor}. The letter “{file}” was uploaded to billDsmart on {d}.\n\nDecision: {pct}% (CHF {a}) to the recipient, CHF {b} back to the client.\n\nWe kindly ask you to certify the letter with your signature, confirming that it reflects the decision. You can view the document and upload the certification via the secure link in this email.\n\nThe partner bank will only carry out the split after your certification.\n\nKind regards\nbillDsmart\ncontact@billDsmart.ch",
     premiumTitle: "All projects", premiumLead: "With Premium, general contractors and businesses with several sites run all projects in one dashboard and get extended reporting. Integration with construction and accounting software will follow.",
     premiumPrice: "price on request", premiumUnlock: "Open preview", premiumPreview: "Preview with sample data",
+    subTitle: "Find subcontractors", subLead: "Recommendations from the network, filtered by location and trade.",
+    subLocation: "Location", subTrade: "Trade", subAll: "All", subInvite: "Invite to project", subRating: "Rating",
+    gcTitle: "Recommended contractors", gcLead: "General contractors who have opted in to be listed for client recommendations, filtered by location and trade.",
+    gcRequest: "Request a quote",
+
     pProject: "Project", pClient: "Client", pVolume: "Volume", pLocked: "Secured", pPaid: "Paid out", pNext: "Next milestone",
     reportingTitle: "Extended reporting", rOpen: "Total open payments", rPaidMonth: "Paid out in the last 30 days", rApproval: "Average approval time", rDays: "{n} days",
     rChart: "Payouts per month (all projects)", rExport: "Integration with construction and accounting software (ERP)", planned: "planned",
@@ -425,6 +439,10 @@ const T = {
     kycTitle: "Verification (KYC)", kycDone: "completed",
     kycSteps: { client: ["Identity confirmed by the partner bank (ID and selfie video)", "Bank account confirmed by the partner bank"], contractor: ["Company verified (UID and commercial register)", "Beneficial owner recorded", "Identity of authorised signatory confirmed", "Company account confirmed (test transfer)"] },
     noWallet: "The partner bank carries out the checks, as it is subject to the Anti-Money Laundering Act. You don't need a wallet, and your personal data is not stored on the blockchain.",
+    listingTitle: "Platform listing",
+    listingLead: "Get recommended to potential clients. Your company profile, trade and ratings are then shown in search results.",
+    listingOn: "Visible for client recommendations", listingOnDesc: "Your profile appears in the recommendation list for matching projects.",
+    listingOff: "Not listed", listingOffDesc: "Your profile is not suggested to new clients.",
     ev: {
       proposed: "{who} created and signed the contract.",
       signed: "{who} signed. The smart contract is active.",
@@ -564,6 +582,7 @@ function buildState(scenario) {
     dispute: null,
     outbox: [],
     premiumPreview: false,
+    listed: true,
   };
   state.messages.push({ id: "c1", from: "contractor", key: "msg1", ts: now - 2 * DAY - 3400000, docs: ["d1", "d2"] });
   state.messages.push({ id: "c2", from: "client", key: "msg2", ts: now - 1 * DAY + 120000, docs: ["d3", "d4"] });
@@ -895,7 +914,41 @@ function vOverview() {
       <ul class="activity">${recent.map((e) => `<li><time>${fmtDT(e.ts)}</time><span>${esc(evText(e))}</span></li>`).join("")}</ul>
       <button type="button" class="link-btn" data-action="nav" data-view="contract">${x.allActivity}</button>
     </section>
-  </div>`;
+  </div>
+  ${role === "client" ? `
+  <section class="card">
+    <h2 class="card-title">${x.gcTitle} <span class="muted small">(${x.planned})</span></h2>
+    <p class="muted small">${x.gcLead}</p>
+    <div class="filters-row">
+      <label>${x.subLocation}
+        <select disabled>
+          <option>${x.subAll}</option>
+          <option>Uster</option><option>Zürich</option><option>Zug</option>
+        </select>
+      </label>
+      <label>${x.subTrade}
+        <select disabled>
+          <option>${x.subAll}</option>
+          <option>${loc({ de: "Hochbau", en: "General construction" })}</option>
+          <option>${loc({ de: "Malerarbeiten", en: "Painting" })}</option>
+          <option>${loc({ de: "Umbau/Renovation", en: "Renovation" })}</option>
+        </select>
+      </label>
+    </div>
+    <div class="grid-3">
+      ${[
+        state.listed ? { name: PEOPLE.contractor.org, trade: loc({ de: "Malerarbeiten", en: "Painting" }), place: "Uster", rating: "4.9" } : null,
+        { name: "Bosshard Bau AG", trade: loc({ de: "Hochbau", en: "General construction" }), place: "Zürich", rating: "4.7" },
+        { name: "Renovatio Widmer GmbH", trade: loc({ de: "Umbau/Renovation", en: "Renovation" }), place: "Zug", rating: "4.5" },
+      ].filter(Boolean).map((s) => `
+      <div class="card card-sub">
+        <h3 class="card-title-sm">${esc(s.name)}</h3>
+        <p class="muted small">${esc(s.trade)} · ${esc(s.place)}</p>
+        <p class="small">${x.subRating}: <strong>${s.rating}</strong>/5</p>
+        <button type="button" class="btn btn-secondary" disabled>${x.gcRequest}</button>
+      </div>`).join("")}
+    </div>
+  </section>` : ""}`;
 }
 
 function msBar() {
@@ -1375,6 +1428,40 @@ function vPremium() {
         <div class="bars">${vals.map((v, i) => `<div class="bar-col"><span class="bar-val">${num(v / 1000)}k</span><span class="bar-fill" style="height:${Math.max(4, (v / max) * 100)}%"></span><span class="bar-label">${months[i]}</span></div>`).join("")}</div>
         <p class="muted small">${x.rExport} (${x.planned})</p>
       </section>
+      <section class="card">
+        <h2 class="card-title">${x.subTitle} <span class="muted small">(${x.planned})</span></h2>
+        <p class="muted small">${x.subLead}</p>
+        <div class="filters-row">
+          <label>${x.subLocation}
+            <select disabled>
+              <option>${x.subAll}</option>
+              <option>Uster</option><option>Dübendorf</option><option>Maur</option><option>Zürich</option>
+            </select>
+          </label>
+          <label>${x.subTrade}
+            <select disabled>
+              <option>${x.subAll}</option>
+              <option>${loc({ de: "Elektro", en: "Electrical" })}</option>
+              <option>${loc({ de: "Sanitär", en: "Plumbing" })}</option>
+              <option>${loc({ de: "Maler", en: "Painting" })}</option>
+              <option>${loc({ de: "Gerüstbau", en: "Scaffolding" })}</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid-3">
+          ${[
+            { name: "Elektro Steiner AG", trade: loc({ de: "Elektro", en: "Electrical" }), place: "Uster", rating: "4.8" },
+            { name: "Sanitär Keller GmbH", trade: loc({ de: "Sanitär", en: "Plumbing" }), place: "Dübendorf", rating: "4.6" },
+            { name: "Gerüstbau Hofmann", trade: loc({ de: "Gerüstbau", en: "Scaffolding" }), place: "Maur", rating: "4.9" },
+          ].map((s) => `
+          <div class="card card-sub">
+            <h3 class="card-title-sm">${esc(s.name)}</h3>
+            <p class="muted small">${esc(s.trade)} · ${esc(s.place)}</p>
+            <p class="small">${x.subRating}: <strong>${s.rating}</strong>/5</p>
+            <button type="button" class="btn btn-secondary" disabled>${x.subInvite}</button>
+          </div>`).join("")}
+        </div>
+      </section>
     </div>
   </div>`;
 }
@@ -1400,7 +1487,19 @@ function vProfile() {
       <ol class="kyc-list">${x.kycSteps[role].map((s) => `<li>${s}</li>`).join("")}</ol>
       <p class="muted small">${x.noWallet}</p>
     </section>
-  </div>`;
+  </div>
+  ${role === "contractor" ? `
+  <section class="card">
+    <h2 class="card-title">${x.listingTitle}</h2>
+    <p class="muted">${x.listingLead}</p>
+    <label class="check listing-toggle">
+      <input type="checkbox" data-action="listing-toggle" ${state.listed ? "checked" : ""}>
+      <span>
+        <strong>${state.listed ? x.listingOn : x.listingOff}</strong>
+        <span class="muted small">${state.listed ? x.listingOnDesc : x.listingOffDesc}</span>
+      </span>
+    </label>
+  </section>` : ""}`;
 }
 
 /* ==========================================================
@@ -1521,6 +1620,10 @@ document.addEventListener("change", async (e) => {
     k.done = el.checked; commit(); return;
   }
   if (el.matches("[data-filter]")) { ui[el.dataset.filter] = el.value; render(); return; }
+  if (el.matches('[data-action="listing-toggle"]')) {
+    state.listed = el.checked; const x = t();
+    commit(el.checked ? x.listingOn : x.listingOff); return;
+  }
   if (el.matches('[data-upload="docs"]')) {
     const docs = await readFiles(el.files); addDocs(docs); render(); return;
   }
